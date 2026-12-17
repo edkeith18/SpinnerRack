@@ -34,15 +34,14 @@ h1 span { color:#ffca31 }
 [role=status] { margin-top:17px; font-size:14px; font-weight:600 }
 
 #reader,#viewport { position:fixed; inset:0; background:#101113 }
-#viewport { overflow:auto; overscroll-behavior:contain; text-align:center }
+#viewport { overflow:auto; overscroll-behavior:contain; touch-action:pan-y pinch-zoom; text-align:center }
 #viewport img { display:block; width:100%; height:100%; object-fit:contain }
 #viewport.wide img { height:auto }
-header,nav { position:absolute; display:flex; align-items:center; background:#18191bef; transition:opacity .2s }
+header,nav { position:absolute; display:flex; align-items:center; background:#18191bef }
 header { inset:0 0 auto; padding:4px; font-size:14px }
 header span { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center }
 header button:last-child,nav button { font-size:24px }
 nav { bottom:max(12px,env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); border-radius:32px; padding:4px; gap:14px; white-space:nowrap }
 nav input { width:4em; background:#36373a; border:0; padding:6px; text-align:center; border-radius:5px; appearance:textfield }
 nav input::-webkit-inner-spin-button { appearance:none }
-.quiet :is(header,nav):not(:focus-within) { opacity:0; pointer-events:none }
-.quiet #viewport { cursor:none }
+#reader:not(.controls-visible) :is(header,nav) { display:none }

@@ -62,6 +62,7 @@
     {
         number = jump = Math.Clamp(target, 1, Pages.Count);
         failed = false;
+        await JS.InvokeVoidAsync("rack.hideControls");
         await JS.InvokeVoidAsync("rack.set", StorageKey, number);
     }
 
