@@ -1,0 +1,47 @@
+@page "/"
+@using SpinnerRack.Services
+@using SpinnerRack.Components
+@inject ComicArchiveService Archive
+@inject IJSRuntime JS
+
+@if (pages.Count > 0)
+{
+    <ComicReader Pages="pages" Title="@title" StorageKey="@key" Close="Close" />
+}
+else
+{
+    <WelcomeScreen Open="Open" Busy="busy" Message="@message" />
+}
+
+@code {
+    List<PageImage> pages = [];
+    string title = "", key = "", message = "";
+    bool busy;
+
+    async Task Open(InputFileChangeEventArgs e)
+    {
+        if (busy || e.FileCount == 0) return;
+        busy = true;
+        message = "Opening comic…";
+        try
+        {
+            var file = e.GetMultipleFiles(e.FileCount)[0];
+            title = Path.GetFileNameWithoutExtension(file.Name);
+            key = $"SpinnerRack:{file.Name}:{file.Size}:{file.LastModified.ToUnixTimeMilliseconds()}";
+            pages = await Archive.Open(file, n => {
+                message = $"Unpacking page {n}…";
+                StateHasChanged();
+            });
+        }
+        catch (InvalidDataException ex) { message = ex.Message; }
+        catch { message = "Couldn’t open this comic. Check for damage, encryption or missing volumes."; }
+        finally { busy = false; }
+    }
+
+    async Task Close()
+    {
+        await Archive.Release(pages);
+        pages = [];
+        message = "";
+    }
+}

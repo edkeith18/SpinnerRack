@@ -1,0 +1,28 @@
+<main class="welcome">
+    <article>
+        <div class="imprint">★　 IVYTRONICS　 ★</div>
+        <h1>Spinner<span>Rack</span></h1>
+        <div class="subtitle">Digital comic book reader</div>
+        <img class="rack" src="rack.svg" alt="" />
+        <label class="drop">
+            <b>@(Busy ? "Opening…" : "Open comic")</b>
+            <span>or drop a CBZ or CBR here</span>
+            <InputFile @key="attempt" OnChange="Choose" accept=".cbz,.cbr" disabled="@Busy" aria-label="Open comic" />
+        </label>
+        <div role="status">@(Message == "" ? "Your comics stay on this device." : Message)</div>
+    </article>
+</main>
+
+@code {
+    int attempt;
+    async Task Choose(InputFileChangeEventArgs e)
+    {
+        await Open.InvokeAsync(e);
+        attempt++;
+    }
+    [Parameter] public EventCallback<InputFileChangeEventArgs> Open { get; set; }
+    [Parameter] public string Message { get; set; } = "";
+    [Parameter] public bool Busy { get; set; }
+}
+
+

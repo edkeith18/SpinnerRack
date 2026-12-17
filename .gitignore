@@ -1,0 +1,17 @@
+*.[cC][bB][rzRZ]
+*.rar
+*.zip
+bin/
+obj/
+.vs/
+.probe/
+*.user
+*.suo
+.env*
+*.pfx
+*.pem
+*.key
+secrets.json
+appsettings.*.local.json
+publish/
+TestResults/
