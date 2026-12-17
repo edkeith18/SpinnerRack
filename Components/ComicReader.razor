@@ -12,19 +12,14 @@
             <img @key="number" src="@Pages[number-1].Url" alt="Page @number" draggable="false" @onerror="() => failed = true" />
         }
     </section>
-    <header>
-        <button @onclick="Close" title="Close comic">✕ Close</button>
-        <span>@Title</span>
-        <button @onclick="Fit">@(wide ? "Fit page" : "Fit width")</button>
-        <button onclick="rack.full()" title="Fullscreen (F)" aria-label="Fullscreen">⛶</button>
-    </header>
-    <nav aria-label="Pages">
-        <button aria-label="Previous page" disabled="@(number == 1)" @onclick="() => Go(number-1)">←</button>
-        <form @onsubmit="Jump" @onsubmit:preventDefault>
-            <input aria-label="Page number" type="number" min="1" max="@Pages.Count" @bind="jump" @bind:event="oninput" required /> / @Pages.Count
-        </form>
-        <button aria-label="Next page" disabled="@(number == Pages.Count)" @onclick="() => Go(number+1)">→</button>
-    </nav>
+    <dialog aria-labelledby="book-name" aria-describedby="book-position">
+        <strong id="book-name" title="@Title">@Title</strong>
+        <div class="book-actions">
+            <button @onclick="Close">Close book</button>
+            <button autofocus onclick="this.closest('dialog').close()">Keep reading</button>
+        </div>
+        <span id="book-position">Page @number of @Pages.Count</span>
+    </dialog>
 </main>
 
 @code {
@@ -33,14 +28,14 @@
     [Parameter] public string StorageKey { get; set; } = "";
     [Parameter] public EventCallback Close { get; set; }
     DotNetObjectReference<ComicReader>? reference;
-    int number = 1, jump = 1;
+    int number = 1;
     bool wide, failed;
 
     protected override async Task OnInitializedAsync()
     {
         wide = await JS.InvokeAsync<string?>("rack.get", "SpinnerRack:width") == "true";
         if (int.TryParse(await JS.InvokeAsync<string?>("rack.get", StorageKey), out var saved))
-            number = jump = Math.Clamp(saved, 1, Pages.Count);
+            number = Math.Clamp(saved, 1, Pages.Count);
     }
 
     protected override async Task OnAfterRenderAsync(bool first)
@@ -48,9 +43,6 @@
         if (first)
             await JS.InvokeVoidAsync("rack.start", reference = DotNetObjectReference.Create(this));
     }
-
-    Task Jump() => Go(jump);
-    Task Fit() => SetWidth(!wide);
 
     async Task SetWidth(bool value)
     {
@@ -60,9 +52,8 @@
 
     async Task Go(int target)
     {
-        number = jump = Math.Clamp(target, 1, Pages.Count);
+        number = Math.Clamp(target, 1, Pages.Count);
         failed = false;
-        await JS.InvokeVoidAsync("rack.hideControls");
         await JS.InvokeVoidAsync("rack.set", StorageKey, number);
     }
 

@@ -13,10 +13,9 @@ dotnet run
 
 Open the localhost URL printed by the development server. Choose **Open comic** or drop a file on that button. Select one file at a time.
 
-- Use the arrows, swipe horizontally or press Left and Right to turn pages.
-- Enter a page number and press Enter to jump. Home and End select the first and last pages.
-- Press W for fit to width, P for fit to page and F for fullscreen. Press Escape to leave browser fullscreen. Click or tap the middle third to toggle controls, or press Tab to reach them. The left and right thirds turn pages, including in the dark margins. Turning a page hides the controls.
-- Close the comic to release its page URLs and choose another book.
+- Click or tap the left or right third, swipe horizontally, or press Left or Right to turn pages. Home and End select the first and last pages.
+- Click or tap the center cell of the 3 × 3 grid, or press Tab, to see the filename and page count. Choose **Keep reading** to resume or **Close book** to return to the file picker.
+- Press W for fit to width, P for fit to page and F for fullscreen. Press Escape to leave browser fullscreen.
 
 The browser stores the page number under a key containing the filename, byte length and modification time. Fit mode is shared across books. Reopen the same file to resume. Progress is local to this browser and site and can disappear if storage is cleared or blocked.
 

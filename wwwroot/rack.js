@@ -9,40 +9,41 @@ window.rack = {
         document.activeElement?.blur()
         try { localStorage.setItem(key, value) } catch {}
     },
-    hideControls() {
-        document.querySelector('#reader').classList.remove('controls-visible')
-    },
     full() {
         const root = document.querySelector('#reader')
         if (document.fullscreenElement) document.exitFullscreen()
-        else if (root.requestFullscreen) root.requestFullscreen().catch(() => root.classList.remove('controls-visible'))
-        else root.classList.remove('controls-visible')
+        else root.requestFullscreen?.().catch(() => {})
     },
     start(reader) {
-        const root = document.querySelector('#reader')
+        const dialog = document.querySelector('#reader dialog')
         const view = document.querySelector('#viewport')
         const controller = new AbortController()
         const options = {signal: controller.signal}
         const send = key => reader.invokeMethodAsync('Key', key)
         document.addEventListener('keydown', e => {
-            if (e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input')) return
-            if (e.key === 'Tab') root.classList.add('controls-visible')
+            if (dialog.open || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input')) return
+            if (e.key === 'Tab') {
+                e.preventDefault()
+                dialog.showModal()
+            }
             if (e.key === 'f') rack.full()
             if (['ArrowLeft','ArrowRight','Home','End','p','w'].includes(e.key)) {
                 if (e.cancelable) e.preventDefault()
                 send(e.key)
             }
         }, options)
-        // The toolbar and navigation are siblings of the view.
-        const activate = x => {
+        // Use the entire viewport, including the margins around the artwork.
+        const activate = (x, y) => {
+            if (dialog.open) return
             const bounds = view.getBoundingClientRect()
-            const fraction = (x - bounds.left) / bounds.width
-            if (fraction < 1 / 3) send('ArrowLeft')
-            else if (fraction >= 2 / 3) send('ArrowRight')
-            else root.classList.toggle('controls-visible')
+            const column = Math.floor(3 * (x - bounds.left) / bounds.width)
+            const row = Math.floor(3 * (y - bounds.top) / bounds.height)
+            if (column === 0) send('ArrowLeft')
+            else if (column === 2) send('ArrowRight')
+            else if (column === 1 && row === 1) dialog.showModal()
         }
         view.addEventListener('click', e => {
-            if (e.button === 0) activate(e.clientX)
+            if (e.button === 0) activate(e.clientX, e.clientY)
         }, options)
 
         let touch
@@ -53,7 +54,7 @@ window.rack = {
         view.addEventListener('touchend', e => {
             const start = touch
             touch = null
-            if (!start || e.touches.length || window.visualViewport?.scale > 1) return
+            if (dialog.open || !start || e.touches.length || window.visualViewport?.scale > 1) return
             const end = e.changedTouches[0]
             const dx = end.clientX - start.clientX
             const dy = end.clientY - start.clientY
@@ -64,7 +65,7 @@ window.rack = {
             } else if (e.cancelable && Math.hypot(dx, dy) < 10) {
                 // Handle the tap immediately and suppress the compatibility click.
                 e.preventDefault()
-                activate(end.clientX)
+                activate(end.clientX, end.clientY)
             }
         }, {...options, passive: false})
         this.stop = () => controller.abort()

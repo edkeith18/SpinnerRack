@@ -37,11 +37,26 @@ h1 span { color:#ffca31 }
 #viewport { overflow:auto; overscroll-behavior:contain; touch-action:pan-y pinch-zoom; text-align:center }
 #viewport img { display:block; width:100%; height:100%; object-fit:contain }
 #viewport.wide img { height:auto }
-header,nav { position:absolute; display:flex; align-items:center; background:#18191bef }
-header { inset:0 0 auto; padding:4px; font-size:14px }
-header span { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center }
-header button:last-child,nav button { font-size:24px }
-nav { bottom:max(12px,env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); border-radius:32px; padding:4px; gap:14px; white-space:nowrap }
-nav input { width:4em; background:#36373a; border:0; padding:6px; text-align:center; border-radius:5px; appearance:textfield }
-nav input::-webkit-inner-spin-button { appearance:none }
-#reader:not(.controls-visible) :is(header,nav) { display:none }
+
+#reader dialog {
+    width:min(23rem, 33.33vw); max-height:33.33dvh; margin:auto;
+    padding:min(1rem, 2vw, 2dvh); text-align:center;
+    background:#1c1d20; color:#fff4d6; border:1px solid #ffca31;
+    border-radius:10px; font-size:clamp(12px, 3.3vw, 16px);
+    overscroll-behavior:contain
+}
+#reader dialog::backdrop { background:#0009 }
+#book-name { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.book-actions { display:flex; flex-wrap:wrap; gap:min(8px, 1dvh); margin:min(16px, 2dvh) 0 }
+.book-actions button {
+    flex:1 0 7em; padding:0 2px; min-height:min(44px, 10dvh);
+    background:#38393e; color:white; font-weight:600
+}
+.book-actions button:last-child { background:#ffca31; color:#221e1a }
+.book-actions button:hover { filter:brightness(1.15) }
+.book-actions button:focus-visible { outline:2px solid white; outline-offset:2px }
+#book-position { font-variant-numeric:tabular-nums; color:#ddd }
+@media (max-height:480px) {
+    #reader dialog { font-size:clamp(10px, 3.5dvh, 14px); padding:1dvh }
+    .book-actions { margin:1dvh 0 }
+}
