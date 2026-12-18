@@ -104,3 +104,37 @@ button:disabled { opacity:.35 }
     #reader dialog { font-size:clamp(10px, 3.5dvh, 14px); padding:1dvh }
     .book-actions { margin:1dvh 0 }
 }
+
+/* Keep the same artwork under both the welcome screen and the station clock. */
+.welcome.opening { position:fixed; inset:0; z-index:1; overflow:hidden }
+.welcome.opening > :is(.brand,.drop,footer) { opacity:0; transition:opacity 220ms 80ms; pointer-events:none }
+.station {
+    --dial:min(37dvh, 70vw);
+    position:absolute; inset:0; display:flex; flex-direction:column; align-items:center;
+    background:rgba(1, 14, 32, .86); color:#fff0cf; text-align:center;
+    font:700 calc(.105 * var(--dial))/1.2 Lato,sans-serif;
+    animation:station-in 280ms 80ms both
+}
+@keyframes station-in { from { opacity:0 } to { opacity:1 } }
+.station-brand { position:absolute; bottom:calc(56.4% + .64 * var(--dial)); font-size:calc(.153 * var(--dial)); transform:scaleX(.75) }
+.station-brand .imprint {
+    color:#f3c176; font:700 max(9px, calc(.045 * var(--dial)))/1 Lato,sans-serif;
+    letter-spacing:.48em; margin:0 0 .8em .35em
+}
+.timepiece {
+    position:absolute; top:43.6%; transform:translateY(-50%); width:var(--dial);
+    border-radius:50%; box-shadow:0 0 calc(.28 * var(--dial)) #efa64a38, 0 6px 18px #0009
+}
+.timepiece svg { display:block; width:100%; text-shadow:none }
+.station-hand { transform-origin:160px 160px; transition:transform 100ms linear }
+.station-arc { transition:stroke-dashoffset 100ms linear }
+.station-copy { position:absolute; top:calc(43.6% + .66 * var(--dial)); width:90vw }
+.station-copy strong { display:block; transform:scaleX(.76) }
+.station-copy div {
+    color:#ffbd68; margin-top:.55em; font:400 max(13px, calc(.069 * var(--dial)))/1.35 monospace;
+    font-variant-numeric:tabular-nums; white-space:nowrap; text-overflow:ellipsis; overflow:hidden
+}
+@media (prefers-reduced-motion:reduce) {
+    .station { animation-duration:0s }
+    .station-hand,.station-arc,.welcome.opening > :is(.brand,.drop,footer) { transition:none }
+}

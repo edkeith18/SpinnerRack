@@ -1,4 +1,16 @@
 window.rack = {
+    yield: () => window.scheduler?.yield?.() ?? new Promise(resolve => setTimeout(resolve, 0)),
+    async revealReader() {
+        const welcome = document.querySelector(".welcome")
+        const image = document.querySelector("#viewport img")
+        if (image) await image.decode().catch(() => {})
+        if (!welcome || matchMedia("(prefers-reduced-motion: reduce)").matches) return
+        const clock = welcome.querySelector(".station")
+        if (!clock || !Number(getComputedStyle(clock).opacity)) return
+        await welcome.animate([{opacity: 1}, {opacity: 0}], {
+            duration: 280, easing: "ease-in", fill: "forwards"
+        }).finished.catch(() => {})
+    },
     image: bytes => URL.createObjectURL(new Blob([bytes], {type: 'image/jpeg'})),
     release: urls => urls.forEach(url => URL.revokeObjectURL(url)),
     get(key) {
@@ -21,7 +33,7 @@ window.rack = {
         const options = {signal: controller.signal}
         const send = key => reader.invokeMethodAsync('Key', key)
         document.addEventListener('keydown', e => {
-            if (dialog.open || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input')) return
+            if (document.querySelector(".opening") || dialog.open || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input')) return
             if (e.key === 'Tab') {
                 e.preventDefault()
                 dialog.showModal()

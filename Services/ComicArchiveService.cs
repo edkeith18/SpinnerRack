@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.JSInterop;
-using SharpCompress.Readers;
+using SharpCompress.Archives;
+using SharpCompress.Common;
+using System.Diagnostics;
 using System.Text.RegularExpressions;
 
 namespace SpinnerRack.Services;
@@ -12,7 +14,7 @@ public class ComicArchiveService(IJSRuntime js)
     const int MiB = 1024 * 1024;
     const int MaxPage = 32 * MiB;
 
-    public async Task<List<PageImage>> Open(IBrowserFile file, Action<int> progress)
+    public async Task<List<PageImage>> Open(IBrowserFile file, Action<int, int> progress)
     {
         if (file.Size > 128 * MiB)
             throw new InvalidDataException("Choose an archive under 128 MiB.");
@@ -25,42 +27,85 @@ public class ComicArchiveService(IJSRuntime js)
             throw new InvalidDataException("Choose a ZIP or RAR comic.");
 
         archive.Position = 0;
-        using var reader = ReaderFactory.OpenReader(archive);
-        var pages = new List<PageImage>();
-        long total = 0;
-        int entries = 0;
+        // The entry list uses the ZIP directory or seekable RAR headers, without opening page streams.
+#if DEBUG
+        var timer = Stopwatch.StartNew();
+#endif
+        using var book = ArchiveFactory.OpenArchive(archive);
+        var slice = Stopwatch.StartNew();
+        int entries = 0, totalPages = 0;
+        long declared = 0;
+        foreach (var entry in book.Entries)
+        {
+            if (++entries > 4096 || entry.Size > MaxPage || entry.IsEncrypted)
+                throw new InvalidDataException("Too many entries, an oversized file or an encrypted archive.");
+            if ((declared += Math.Max(0, entry.Size)) > 256 * MiB)
+                throw new InvalidDataException("Comic exceeds the extraction limits.");
+            if (IsPage(entry)) totalPages++;
+            if (entries % 64 == 0 && slice.ElapsedMilliseconds >= 8)
+            {
+                await js.InvokeVoidAsync("rack.yield");
+                slice.Restart();
+            }
+        }
+        if (totalPages == 0) throw new InvalidDataException("No JPEG pages found.");
+#if DEBUG
+        Console.WriteLine($"Archive metadata: {timer.Elapsed.TotalMilliseconds:F2} ms, {totalPages} pages, solid={book.IsSolid}");
+#endif
+        progress(0, totalPages);
+        var pages = new List<PageImage>(totalPages);
         var buffer = new byte[65536];
         using var page = new MemoryStream();
+        long total = 0;
+
+        async Task Process(IEntry entry, Stream stream, bool jpeg)
+        {
+            page.SetLength(0);
+            long size = 0;
+            int count;
+            while ((count = stream.Read(buffer)) > 0)
+            {
+                size += count;
+                total += count;
+                if (size > MaxPage || total > 256 * MiB)
+                    throw new InvalidDataException("Comic exceeds the extraction limits.");
+                if (jpeg) page.Write(buffer, 0, count);
+                if (slice.ElapsedMilliseconds >= 8)
+                {
+                    await js.InvokeVoidAsync("rack.yield");
+                    slice.Restart();
+                }
+            }
+            if (!jpeg) return;
+            var url = await js.InvokeAsync<string>("rack.image", page.ToArray());
+            pages.Add(new(entry.Key!.Replace('\\', '/'), url));
+            progress(pages.Count, totalPages);
+        }
+
         try
         {
-            while (reader.MoveToNextEntry())
+            if (book.IsSolid)
             {
-                var entry = reader.Entry;
-                if (++entries > 4096 || entry.Size > MaxPage || entry.IsEncrypted)
-                    throw new InvalidDataException("Too many entries, an oversized file or an encrypted archive.");
-                if (entry.IsDirectory) continue;
-                var name = entry.Key?.Replace('\\','/') ?? "";
-                bool jpeg = Regex.IsMatch(name, @"\.jpe?g$", RegexOptions.IgnoreCase)
-                    && !name.StartsWith("__MACOSX/") && !Path.GetFileName(name).StartsWith("._");
-                page.SetLength(0);
-                using var stream = reader.OpenEntryStream();
-                int count;
-                long size = 0;
-                while ((count = stream.Read(buffer)) > 0)
+                // Every file contributes to the decompression dictionary, even non-pages.
+                using var reader = book.ExtractAllEntries();
+                while (reader.MoveToNextEntry())
                 {
-                    size += count;
-                    total += count;
-                    if (size > MaxPage || total > 256 * MiB)
-                        throw new InvalidDataException("Comic exceeds the extraction limits.");
-                    if (jpeg) page.Write(buffer, 0, count);
+                    if (reader.Entry.IsDirectory) continue;
+                    using var stream = reader.OpenEntryStream();
+                    await Process(reader.Entry, stream, IsPage(reader.Entry));
                 }
-                if (!jpeg) continue;
-                var url = await js.InvokeAsync<string>("rack.image", page.ToArray());
-                pages.Add(new(name, url));
-                progress(pages.Count);
-                await Task.Delay(1);
             }
-            if (pages.Count == 0) throw new InvalidDataException("No JPEG pages found.");
+            else
+            {
+                foreach (var entry in book.Entries)
+                {
+                    if (!IsPage(entry)) continue;
+                    using var stream = entry.OpenEntryStream();
+                    await Process(entry, stream, jpeg: true);
+                }
+            }
+            if (pages.Count != totalPages)
+                throw new InvalidDataException("The archive did not contain all expected pages.");
             return pages.OrderBy(p => NaturalKey(p.Name), StringComparer.OrdinalIgnoreCase).ToList();
         }
         catch
@@ -68,6 +113,16 @@ public class ComicArchiveService(IJSRuntime js)
             await Release(pages);
             throw;
         }
+    }
+
+    static bool IsPage(IEntry entry)
+    {
+        if (entry.IsDirectory || entry.Key is null) return false;
+        var name = entry.Key.Replace('\\', '/');
+        return (name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
+                || name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase))
+            && !name.StartsWith("__MACOSX/", StringComparison.Ordinal)
+            && !Path.GetFileName(name).StartsWith("._", StringComparison.Ordinal);
     }
 
     static string NaturalKey(string path) => Regex.Replace(path, "[0-9]+", match =>
