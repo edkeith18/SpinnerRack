@@ -82,7 +82,11 @@
             pages = await load();
         }
         catch (InvalidDataException ex) { message = ex.Message; }
-        catch (JSException) when (browsing) { message = "Couldn’t download this book. Check your connection and try again."; }
+        catch (JSException ex) when (browsing)
+        {
+            Console.Error.WriteLine(ex);
+            message = "Couldn’t download this book. See console for details.";
+        }
         catch { message = "Couldn’t open this comic. Check for damage, encryption or missing volumes."; }
         finally { if (pages.Count == 0) busy = false; }
     }

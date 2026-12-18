@@ -73,10 +73,26 @@ export async function getContents(root, folders) {
 export async function download(root, folders, item, limit) {
     // Revalidate the selected path before using its short-lived download URL.
     const path = drivePath(root, [...folders, item.name]);
-    const file = await metadata(path + "?$select=id,size,file,remoteItem,@microsoft.graph.downloadUrl", await authorize());
+    const file = await metadata(path, await authorize());
     const url = file["@microsoft.graph.downloadUrl"];
-    if (file.id !== item.id || file.remoteItem || !file.file || file.size > limit ||
-        !url || new URL(url).protocol !== "https:") throw new Error("File unavailable.");
+
+    if (file.id !== item.id)
+        throw new Error("File ID mismatch.");
+
+    if (file.remoteItem)
+        throw new Error("Remote item detected.");
+
+    if (!file.file)
+        throw new Error("Missing file metadata.");
+
+    if (file.size > limit)
+        throw new Error("File exceeds size limit.");
+
+    if (!url)
+        throw new Error("Missing download URL.");
+
+    if (new URL(url).protocol !== "https:")
+        throw new Error("Invalid download URL protocol.");
 
     // Graph preauthorizes this URL. Never forward the Graph token to the file host.
     const response = await fetch(url, { credentials: "omit", cache: "no-store" });
