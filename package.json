@@ -1,0 +1,27 @@
+{
+  "name": "spinnerrack",
+  "version": "1.0.0",
+  "description": "A standalone .NET 10 Blazor WebAssembly reader for JPEG comics in ZIP (.cbz) and RAR (.cbr) archives. SharpCompress runs in the browser. No account, API or upload is involved.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/edkeith18/SpinnerRack.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/edkeith18/SpinnerRack/issues"
+  },
+  "homepage": "https://github.com/edkeith18/SpinnerRack#readme",
+  "dependencies": {
+    "@azure/msal-browser": "^5.31.2"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

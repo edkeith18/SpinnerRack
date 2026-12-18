@@ -1,3 +1,6 @@
+@using SpinnerRack.Services
+@inject OneDriveService OneDrive
+
 <main class="welcome @(Busy ? "opening" : "")">
     <div class="brand">
         <div class="imprint">IVYTRONICS</div>
@@ -8,6 +11,31 @@
         <span>or drop a CBZ or CBR here</span>
         <InputFile @key="attempt" OnChange="Choose" accept=".cbz,.cbr" disabled="@Busy" aria-label="Open comic" />
     </label>
+    @if (!Busy)
+    {
+        <div style="margin-top: 20px; font-size: 16px;">
+            @if (string.IsNullOrEmpty(username))
+            {
+                <button @onclick="SignIn"
+                        disabled="@(!ready || signingIn)"
+                        style="border: 1px solid #ffedcb;">
+                    @(signingIn ? "Signing in..." : "Sign in with Microsoft")
+                </button>
+            }
+            else
+            {
+                <span>Signed in as @username</span>
+                <button @onclick="TestOneDrive">
+                    Test OneDrive
+                </button>
+            }
+
+            @if (!string.IsNullOrEmpty(authError))
+            {
+                <div role="alert">@authError</div>
+            }
+        </div>
+    }
     <footer>
         <div role="status">@(Message == "" ? "Your comics stay on this device." : Message)</div>
         <small>Build @BuildInfo.PacificTime</small>
@@ -31,4 +59,61 @@
     [Parameter] public EventCallback<InputFileChangeEventArgs> Open { get; set; }
     [Parameter] public string Message { get; set; } = "";
     [Parameter] public bool Busy { get; set; }
+
+    private string? username;
+    private string? authError;
+    private bool ready;
+    private bool signingIn;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            username = await OneDrive.GetUsernameAsync();
+            ready = true;
+        }
+        catch (Exception ex)
+        {
+            authError = ex.Message;
+        }
+    }
+
+    private async Task SignIn()
+    {
+        try
+        {
+            signingIn = true;
+            authError = null;
+            username = await OneDrive.SignInAsync();
+        }
+        catch (Exception ex)
+        {
+            authError = ex.Message;
+        }
+        finally
+        {
+            signingIn = false;
+        }
+    }
+
+    private async Task TestOneDrive()
+    {
+        try
+        {
+            var items = await OneDrive.GetRootContentsAsync();
+
+            Console.WriteLine($"Found {items.Count} items.");
+
+            foreach (var item in items)
+            {
+                var type = item.IsFolder ? "DIR" : "FILE";
+                Console.WriteLine($"[{type}] {item.Name}");
+            }
+        }
+        catch (Exception ex)
+        {
+            authError = ex.Message;
+        }
+    }
+
 }

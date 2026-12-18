@@ -19,9 +19,7 @@
     <GetFileHash Files="wwwroot/css/app.css" Algorithm="SHA256">
       <Output TaskParameter="Hash" PropertyName="StylesheetHash" />
     </GetFileHash>
-    <WriteLinesToFile File="$(IntermediateOutputPath)index.html"
-                      Lines="$([MSBuild]::Escape($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/wwwroot/index.html').Replace('CSS_HASH', '$(StylesheetHash)'))))"
-                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <WriteLinesToFile File="$(IntermediateOutputPath)index.html" Lines="$([MSBuild]::Escape($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/wwwroot/index.html').Replace('CSS_HASH', '$(StylesheetHash)'))))" Overwrite="true" WriteOnlyWhenDifferent="true" />
   </Target>
 
   <Target Name="StampBuild" BeforeTargets="GetAssemblyAttributes">
