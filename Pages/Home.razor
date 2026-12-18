@@ -16,13 +16,13 @@
 }
 @if (busy || (!browsing && pages.Count == 0))
 {
-    <WelcomeScreen Open="Open" Browse="Browse" Busy="busy" Message="@message" Filename="@title" Processed="processed" Total="total" />
+    <WelcomeScreen Open="Open" Browse="Browse" Downloading="downloading" Busy="busy" Message="@message" Filename="@title" Processed="processed" Total="total" />
 }
 
 @code {
     List<PageImage> pages = [];
     string title = "", key = "", message = "";
-    bool busy, browsing;
+    bool busy, browsing, downloading;
     int processed, total;
     OneDriveBrowser? browser;
 
@@ -56,6 +56,8 @@
         OpenBook(item.Name, item.Size, $"SpinnerRack:OneDrive:{item.Id}:{item.Size}", async () =>
         {
             await using var download = await Drive.DownloadAsync(browser!.PathNames, item);
+            downloading = false;
+            StateHasChanged();
             await using var input = await download.OpenReadStreamAsync(ComicArchiveService.MaxArchiveBytes);
             return await Archive.Open(input, download.Length, Progress);
         });
@@ -71,6 +73,7 @@
     {
         if (busy) return;
         busy = true;
+        downloading = browsing;
         title = name;
         key = storageKey;
         message = "";
@@ -84,7 +87,8 @@
         catch (InvalidDataException ex) { message = ex.Message; }
         catch (JSException ex) when (browsing)
         {
-            Console.Error.WriteLine(ex);
+            // Blazor treats stderr as an unhandled failure, even for a caught download error.
+            Console.WriteLine(ex.Message);
             message = "Couldn’t download this book. See console for details.";
         }
         catch { message = "Couldn’t open this comic. Check for damage, encryption or missing volumes."; }

@@ -34,11 +34,12 @@
     </footer>
     @if (Busy)
     {
-        <StationClock Filename="@Filename" Processed="Processed" Total="Total" />
+        <StationClock Downloading="Downloading" Filename="@Filename" Processed="Processed" Total="Total" />
     }
 </main>
 
 @code {
+    [Parameter] public bool Downloading { get; set; }
     [Parameter] public string Filename { get; set; } = "";
     [Parameter] public int Processed { get; set; }
     [Parameter] public int Total { get; set; }
