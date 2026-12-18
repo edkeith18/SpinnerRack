@@ -11,6 +11,18 @@
         </label>
         <div role="status">@(Message == "" ? "Your comics stay on this device." : Message)</div>
     </article>
+    <footer>
+        Build @BuildInfo.PacificTime · Commit
+        @if (BuildInfo.Commit.Length >= 7)
+        {
+            <a href="@($"https://github.com/edkeith18/SpinnerRack/commit/{BuildInfo.Commit}")"
+               target="_blank" rel="noopener noreferrer">@BuildInfo.Commit[..7]</a>
+        }
+        else
+        {
+            <span>unknown</span>
+        }
+    </footer>
 </main>
 
 @code {
@@ -24,5 +36,3 @@
     [Parameter] public string Message { get; set; } = "";
     [Parameter] public bool Busy { get; set; }
 }
-
-

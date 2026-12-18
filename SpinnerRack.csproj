@@ -9,10 +9,32 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <StaticWebAssetFingerprintPattern Include="ReaderScript" Pattern="*.js" Expression="#[.{fingerprint}]!" />
+    <Content Remove="wwwroot/index.html" />
+    <Content Include="$(IntermediateOutputPath)index.html" Link="wwwroot/index.html" />
+  </ItemGroup>
+
+  <!-- The standalone SDK rewrites JavaScript placeholders but leaves CSS links unhashed. -->
+  <Target Name="VersionStylesheet" BeforeTargets="PrepareForBuild">
+    <GetFileHash Files="wwwroot/css/app.css" Algorithm="SHA256">
+      <Output TaskParameter="Hash" PropertyName="StylesheetHash" />
+    </GetFileHash>
+    <WriteLinesToFile File="$(IntermediateOutputPath)index.html"
+                      Lines="$([MSBuild]::Escape($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/wwwroot/index.html').Replace('CSS_HASH', '$(StylesheetHash)'))))"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+
+  <Target Name="StampBuild" BeforeTargets="GetAssemblyAttributes" DependsOnTargets="InitializeSourceControlInformation">
+    <ItemGroup>
+      <AssemblyMetadata Include="BuildUtc" Value="$([System.DateTime]::UtcNow.ToString('O'))" />
+      <AssemblyMetadata Include="Commit" Value="$(SourceRevisionId)" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.16" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.16" PrivateAssets="all" />
     <PackageReference Include="SharpCompress" Version="0.50.12" />
   </ItemGroup>
 
 </Project>
-

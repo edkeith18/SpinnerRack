@@ -11,12 +11,15 @@ button:disabled { opacity:.35 }
 .loading-progress-text:after { content:'Opening SpinnerRack… ' var(--blazor-load-percentage-text) }
 
 .welcome {
-    min-height:100dvh; display:grid; place-items:center; padding:24px 12px;
+    min-height:100dvh; display:grid; grid-template-rows:1fr auto; place-items:center; padding:24px 12px 10px;
     color:#221e1a; text-align:center;
     background:radial-gradient(#50280025 1px,transparent 1.4px) 0 0/5px 5px,
         radial-gradient(ellipse,#fff6d9 34%,#edcc92);
     border-block:8px solid #221e1a
 }
+.welcome footer { margin-top:14px; color:#69543e; font-size:clamp(11px, 2.8vw, 13px); font-variant-numeric:tabular-nums }
+.welcome footer a { color:inherit; text-underline-offset:2px }
+.welcome footer a:hover { color:#225b77 }
 article { width:min(94vw,740px) }
 .imprint,.subtitle,.drop b,h1 { font-family:Impact,'Arial Black',system-ui,sans-serif; text-transform:uppercase; font-weight:1000 }
 .imprint { display:inline-block; background:#225b77; color:#fff4d5; padding:5px 16px; letter-spacing:3px; font-size:14px; transform:rotate(-3deg) }
