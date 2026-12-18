@@ -15,6 +15,6 @@ internal static class BuildInfo
         var zone = TimeZoneInfo.FindSystemTimeZoneById("America/Los_Angeles");
         var local = TimeZoneInfo.ConvertTime(utc, zone);
         var abbreviation = zone.IsDaylightSavingTime(local) ? "PDT" : "PST";
-        return local.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " " + abbreviation;
+        return local.ToString("yyyy-MM-dd h:mm tt", CultureInfo.InvariantCulture) + " " + abbreviation;
     }
 }
