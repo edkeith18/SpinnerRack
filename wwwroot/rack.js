@@ -1,5 +1,61 @@
+function createStationClock(svg, total) {
+    const motion = matchMedia('(prefers-reduced-motion: reduce)')
+    let actual = 0, displayed = 0, interval = 0, velocity = 0
+    let lastUpdate = performance.now(), lastFrame = 0, frame = 0
+
+    function paint(value) {
+        displayed = value
+        svg.style.setProperty('--progress', value)
+    }
+
+    function tick(now) {
+        frame = 0
+        if (!svg.isConnected) return
+        // Don't replay an entire blocked read as one large jump.
+        const elapsed = Math.min(actual === 1 ? Infinity : 40, Math.max(0, now - lastFrame))
+        lastFrame = Math.max(lastFrame, now)
+        paint(motion.matches ? actual : Math.min(actual, displayed + velocity * elapsed))
+        if (displayed < actual) frame = requestAnimationFrame(tick)
+    }
+
+    return processed => {
+        const next = Math.min(processed / total, 1)
+        if (next <= actual) return
+        const now = performance.now()
+        const sample = (now - lastUpdate) / ((next - actual) * total)
+        lastUpdate = now
+        actual = next
+        const finishedBeforeReveal = actual === 1 && !Number(getComputedStyle(svg.closest('.station')).opacity)
+        if (motion.matches || finishedBeforeReveal) {
+            cancelAnimationFrame(frame)
+            frame = 0
+            paint(actual)
+            return
+        }
+
+        // Smooth the page cadence. Keep a small buffer so early arrivals and
+        // late frames don't restart the hand at every page boundary.
+        interval = interval ? .8 * interval + .2 * sample : sample
+        const remaining = actual - displayed
+        const rate = 1 / (total * Math.max(1, interval))
+        velocity = Math.max(remaining / 180, rate * Math.min(1.15, .65 + .2 * remaining * total))
+        // Finish within the existing reader dissolve, without delaying it.
+        if (actual === 1) velocity = Math.max(velocity, remaining / 140)
+        if (!frame) {
+            lastFrame = now
+            frame = requestAnimationFrame(tick)
+        }
+    }
+}
+
 window.rack = {
-    yield: () => window.scheduler?.yield?.() ?? new Promise(resolve => setTimeout(resolve, 0)),
+    // Boosted scheduler.yield continuations can starve painting between reads.
+    yield: () => window.scheduler?.postTask?.(() => {}, {priority:'background'})
+        ?? new Promise(resolve => setTimeout(resolve, 0)),
+    clockProgress(svg, processed, total) {
+        svg.updateClock ??= createStationClock(svg, total)
+        svg.updateClock(processed)
+    },
     async revealReader() {
         const welcome = document.querySelector(".welcome")
         const image = document.querySelector("#viewport img")

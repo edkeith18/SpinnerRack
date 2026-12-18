@@ -126,8 +126,10 @@ button:disabled { opacity:.35 }
     border-radius:50%; box-shadow:0 0 calc(.28 * var(--dial)) #efa64a38, 0 6px 18px #0009
 }
 .timepiece svg { display:block; width:100%; text-shadow:none }
-.station-hand { transform-origin:160px 160px; transition:transform 100ms linear }
-.station-arc { transition:stroke-dashoffset 100ms linear }
+.station-hand { transform-origin:160px 160px }
+.station-hand.hour { transform:rotate(calc(-60deg + 30deg * var(--progress, 0))) }
+.station-hand.progress { transform:rotate(calc(360deg * var(--progress, 0))) }
+.station-arc { stroke-dashoffset:calc(1 - var(--progress, 0)) }
 .station-copy { position:absolute; top:calc(43.6% + .66 * var(--dial)); width:90vw }
 .station-copy strong { display:block; transform:scaleX(.76) }
 .station-copy div {
@@ -136,5 +138,5 @@ button:disabled { opacity:.35 }
 }
 @media (prefers-reduced-motion:reduce) {
     .station { animation-duration:0s }
-    .station-hand,.station-arc,.welcome.opening > :is(.brand,.drop,footer) { transition:none }
+    .welcome.opening > :is(.brand,.drop,footer) { transition:none }
 }

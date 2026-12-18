@@ -1,4 +1,4 @@
-@using System.Globalization
+@inject IJSRuntime JS
 
 <section class="station" aria-label="Opening comic">
     <div class="station-brand">
@@ -8,14 +8,14 @@
     <div class="timepiece" role="progressbar" aria-label="Pages prepared"
          aria-valuemin="0" aria-valuenow="@(Total > 0 ? Processed : (int?)null)"
          aria-valuemax="@(Total > 0 ? Total : (int?)null)">
-        <svg viewBox="0 0 320 320" aria-hidden="true">
+        <svg @ref="clock" viewBox="0 0 320 320" aria-hidden="true">
             <ClockFace />
             <circle class="station-arc" cx="160" cy="160" r="154" pathLength="1"
                     fill="none" stroke="#ffb342" stroke-width="4" stroke-dasharray="1"
-                    style="stroke-dashoffset:@Number(1 - Progress)" transform="rotate(-90 160 160)" />
-            <path class="station-hand" style="transform:rotate(@(Number(-60 + 30 * Progress))deg)"
+                    transform="rotate(-90 160 160)" />
+            <path class="station-hand hour"
                   fill="#111c2b" d="M160 85l7 21-3 54 2 10h-12l2-10-3-54z" />
-            <g class="station-hand" style="transform:rotate(@(Number(360 * Progress))deg)">
+            <g class="station-hand progress">
                 <path fill="#bb3022" d="M158 42h4v140h-4z" />
                 <circle cx="160" cy="182" r="6" fill="#bb3022" />
             </g>
@@ -33,6 +33,11 @@
     [Parameter] public string Filename { get; set; } = "";
     [Parameter] public int Processed { get; set; }
     [Parameter] public int Total { get; set; }
-    double Progress => Total == 0 ? 0 : (double)Processed / Total;
-    static string Number(double value) => value.ToString(CultureInfo.InvariantCulture);
+    ElementReference clock;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Total > 0)
+            await JS.InvokeVoidAsync("rack.clockProgress", clock, Processed, Total);
+    }
 }
