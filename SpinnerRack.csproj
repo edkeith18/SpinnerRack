@@ -24,10 +24,9 @@
                       Overwrite="true" WriteOnlyWhenDifferent="true" />
   </Target>
 
-  <Target Name="StampBuild" BeforeTargets="GetAssemblyAttributes" DependsOnTargets="InitializeSourceControlInformation">
+  <Target Name="StampBuild" BeforeTargets="GetAssemblyAttributes">
     <ItemGroup>
       <AssemblyMetadata Include="BuildUtc" Value="$([System.DateTime]::UtcNow.ToString('O'))" />
-      <AssemblyMetadata Include="Commit" Value="$(SourceRevisionId)" />
     </ItemGroup>
   </Target>
 

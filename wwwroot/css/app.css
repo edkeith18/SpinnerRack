@@ -10,31 +10,72 @@ button:disabled { opacity:.35 }
 .loading-progress-text { text-align:center }
 .loading-progress-text:after { content:'Opening SpinnerRack… ' var(--blazor-load-percentage-text) }
 
-.welcome {
-    min-height:100dvh; display:grid; grid-template-rows:1fr auto; place-items:center; padding:24px 12px 10px;
-    color:#221e1a; text-align:center;
-    background:radial-gradient(#50280025 1px,transparent 1.4px) 0 0/5px 5px,
-        radial-gradient(ellipse,#fff6d9 34%,#edcc92);
-    border-block:8px solid #221e1a
+@font-face {
+    font-family:Anton; src:url('../fonts/anton-400.woff2') format('woff2'); font-display:swap
 }
-.welcome footer { margin-top:14px; color:#69543e; font-size:clamp(11px, 2.8vw, 13px); font-variant-numeric:tabular-nums }
-.welcome footer a { color:inherit; text-underline-offset:2px }
-.welcome footer a:hover { color:#225b77 }
-article { width:min(94vw,740px) }
-.imprint,.subtitle,.drop b,h1 { font-family:Impact,'Arial Black',system-ui,sans-serif; text-transform:uppercase; font-weight:1000 }
-.imprint { display:inline-block; background:#225b77; color:#fff4d5; padding:5px 16px; letter-spacing:3px; font-size:14px; transform:rotate(-3deg) }
-h1 { margin:.09em 0 .18em; font-size:clamp(30px,11.8vw,92px); line-height:1; letter-spacing:-.065em;
-    color:#e53d29; transform:rotate(-4deg) skew(-10deg); -webkit-text-stroke:.062em #221e1a; paint-order:stroke fill;
-    text-shadow:.02em .04em #221e1a,.04em .08em #221e1a }
-h1 span { color:#ffca31 }
-.subtitle { font-size:clamp(11px,2vw,17px); letter-spacing:.17em; transform:rotate(-4deg) }
-.rack { display:block; width:min(72vw,400px); height:clamp(125px,28vh,240px); margin:25px auto 12px }
-.drop { position:relative; display:grid; justify-items:center; gap:14px; margin:auto; padding:22px; width:min(96%,410px);
-    background:#fff4d6aa; border:2px dashed #71573a; font-weight:600 }
+@font-face {
+    font-family:Lato; src:url('../fonts/lato-400.woff2') format('woff2'); font-display:swap
+}
+@font-face {
+    font-family:Lato; src:url('../fonts/lato-700.woff2') format('woff2'); font-weight:700; font-display:swap
+}
+
+.welcome {
+    --unit:min(1vw, 1.5dvh);
+    --shade:linear-gradient(transparent 80%, #020a1699);
+    min-height:100dvh; display:flex; flex-direction:column; align-items:flex-start;
+    padding:8dvh 3.75vw max(2.8dvh, env(safe-area-inset-bottom));
+    background:var(--shade), #0b1c34 url('../night-train.webp') 88% 38% / cover no-repeat;
+    font:700 calc(1.85 * var(--unit))/1.2 Lato,sans-serif; color:#ffedcb;
+    text-shadow:0 2px 8px #020914
+}
+.imprint { font-size:max(11px, calc(1.6 * var(--unit))); letter-spacing:.625em }
+.brand { width:100% }
+.brand h1 {
+    outline:none; margin:.055em 0 .265em -.01em; font:400 calc(16 * var(--unit))/1 Anton,sans-serif;
+    width:max-content; letter-spacing:.003em; transform:scaleX(.542); transform-origin:left;
+    text-shadow:0 .015em .05em #0004
+}
+.drop {
+    position:relative; display:grid; width:calc(26.45 * var(--unit)); gap:calc(1.24 * var(--unit));
+    text-align:center; font-size:max(13px, calc(1.91 * var(--unit)))
+}
+.drop b {
+    display:grid; place-items:center; height:max(44px, calc(6.3 * var(--unit)));
+    border-radius:calc(.55 * var(--unit)); background:#f9a735; color:#090603;
+    font:400 max(24px, calc(3.58 * var(--unit)))/1 Anton,sans-serif; text-shadow:none
+}
 .drop input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer }
-.drop b { background:#c32f20; color:#fff6d8; font-size:24px; padding:9px 34px; border:3px solid #221e1a; box-shadow:4px 5px #221e1a; transform:skew(-7deg) }
-.drop:is(:hover,:focus-within) b { background:#225b77 }
-[role=status] { margin-top:17px; font-size:14px; font-weight:600 }
+.drop:hover b { background:#ffba51 }
+.drop:focus-within b { outline:3px solid #ffedcb; outline-offset:4px }
+.welcome footer {
+    margin-top:auto; align-self:center; text-align:center; padding-top:1em;
+    font-size:max(14px, calc(1.82 * var(--unit))); text-shadow:0 2px 6px #000,0 0 15px #000
+}
+.welcome small {
+    display:block; margin-top:.75em; font-size:max(11px, calc(1.29 * var(--unit)));
+    font-weight:400; letter-spacing:.13em
+}
+@media (max-aspect-ratio: 7/5) {
+    .welcome { --shade:linear-gradient(110deg,#07152ca6,transparent 62%),linear-gradient(transparent 78%,#040915cc) }
+    .drop { width:max(29vw, 172px) }
+}
+@media (max-aspect-ratio: 1/1) {
+    .welcome {
+        --unit:min(1.72vw, 1.25dvh);
+        --shade:linear-gradient(#041126ef, #041126bd 23%, transparent 37% 62%, #030c1bd9 86%, #030b18ed);
+        background-position:96% center; padding:5dvh 6vw max(3dvh, env(safe-area-inset-bottom))
+    }
+    .brand h1 { text-shadow:0 .02em .09em #040d20 }
+    .drop { margin:auto auto 0; width:max(210px, calc(32 * var(--unit))); font-size:max(15px, calc(2 * var(--unit))) }
+    .drop b { height:max(52px, calc(7 * var(--unit))); font-size:max(28px, calc(4 * var(--unit))) }
+    .welcome footer { margin-top:3dvh; padding-top:0 }
+}
+@media (orientation:landscape) and (max-height:520px) {
+    .welcome { padding-block:5dvh 3dvh }
+    .drop { width:max(174px, 28vw) }
+    .welcome small { margin-top:.3em }
+}
 
 #reader,#viewport { position:fixed; inset:0; background:#101113 }
 #viewport { overflow:auto; overscroll-behavior:contain; touch-action:pan-y pinch-zoom; text-align:center }

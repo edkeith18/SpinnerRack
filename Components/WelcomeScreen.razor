@@ -1,27 +1,16 @@
 <main class="welcome">
-    <article>
-        <div class="imprint">★　 IVYTRONICS　 ★</div>
-        <h1>Spinner<span>Rack</span></h1>
-        <div class="subtitle">Digital comic book reader</div>
-        <img class="rack" src="rack.svg" alt="" />
-        <label class="drop">
-            <b>@(Busy ? "Opening…" : "Open comic")</b>
-            <span>or drop a CBZ or CBR here</span>
-            <InputFile @key="attempt" OnChange="Choose" accept=".cbz,.cbr" disabled="@Busy" aria-label="Open comic" />
-        </label>
-        <div role="status">@(Message == "" ? "Your comics stay on this device." : Message)</div>
-    </article>
+    <div class="brand">
+        <div class="imprint">IVYTRONICS</div>
+        <h1>SpinnerRack</h1>
+    </div>
+    <label class="drop">
+        <b><span>@(Busy ? "Opening…" : "Open comic")</span></b>
+        <span>or drop a CBZ or CBR here</span>
+        <InputFile @key="attempt" OnChange="Choose" accept=".cbz,.cbr" disabled="@Busy" aria-label="Open comic" />
+    </label>
     <footer>
-        Build @BuildInfo.PacificTime · Commit
-        @if (BuildInfo.Commit.Length >= 7)
-        {
-            <a href="@($"https://github.com/edkeith18/SpinnerRack/commit/{BuildInfo.Commit}")"
-               target="_blank" rel="noopener noreferrer">@BuildInfo.Commit[..7]</a>
-        }
-        else
-        {
-            <span>unknown</span>
-        }
+        <div role="status">@(Message == "" ? "Your comics stay on this device." : Message)</div>
+        <small>Build @BuildInfo.PacificTime</small>
     </footer>
 </main>
 
