@@ -1,0 +1,192 @@
+@using SpinnerRack.Services
+@implements IAsyncDisposable
+@inject OneDriveService Drive
+@inject IJSRuntime JS
+
+<main class="drive-browser" hidden="@(Busy || Reading)" aria-label="OneDrive browser">
+    <div class="drive-banner"><span>SpinnerRack</span></div>
+    <div class="drive-body">
+        <div class="drive-heading">
+            <button aria-label="Back" @onclick="Back">
+                <svg viewBox="0 0 24 24"><path d="M21 12H3m8-8-8 8 8 8"/></svg>
+            </button>
+            <DriveCloud />
+            <h1>Browse OneDrive</h1>
+        </div>
+        <nav class="crumbs" aria-label="Folder path" @ref="crumbs">
+            @for (int i = 0; i < path.Count; i++)
+            {
+                var index = i;
+                if (i > 0) { <span aria-hidden="true">›</span> }
+                <button aria-current="@(i == path.Count - 1 ? "page" : null)"
+                        @onclick="() => GoTo(index)">@path[i].Name</button>
+            }
+        </nav>
+        <div class="drive-search">
+            <svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input type="text" inputmode="search" aria-label="Filter this folder" placeholder="Filter folders and comics"
+                   value="@Current.Filter" @oninput="e => Filter(e.Value?.ToString() ?? string.Empty)" />
+            @if (Current.Filter.Length > 0)
+            {
+                <button aria-label="Clear filter" @onclick="() => Filter(string.Empty)">×</button>
+            }
+        </div>
+        @if (Message.Length > 0)
+        {
+            <p role="alert">@Message</p>
+        }
+        <div class="drive-list" @ref="list" aria-busy="@Current.Loading">
+            @if (Current.Loading)
+            {
+                <p role="status">Loading folder…</p>
+            }
+            else if (Current.Failed)
+            {
+                <p role="alert">Couldn’t load this folder. <button @onclick="Load">Try again</button></p>
+            }
+            else
+            {
+                var any = false;
+                @foreach (var item in Current.Items)
+                {
+                    if (!item.Name.Contains(Current.Filter, StringComparison.OrdinalIgnoreCase)) continue;
+                    any = true;
+                    <button class="drive-row" @key="item.Id" @onclick="() => Select(item)">
+                        @if (item.IsFolder)
+                        {
+                            <svg viewBox="0 0 32 26"><path d="M2 22V5q0-2 2-2h8l4 4h12q2 0 2 2v13q0 2-2 2H4q-2 0-2-2Z"/></svg>
+                        }
+                        else
+                        {
+                            <svg viewBox="0 0 32 26"><path d="M7 2h13l5 5v17H7zM12 2v22M20 2v6h5"/></svg>
+                        }
+                        <span>@item.Name</span>
+                        @if (item.IsFolder)
+                        {
+                            <svg class="chevron" viewBox="0 0 16 24"><path d="m4 4 8 8-8 8"/></svg>
+                        }
+                    </button>
+                }
+                @if (!any)
+                {
+                    <p role="status">@(Current.Filter.Length > 0 ? "No matches in this folder." : "No folders or comics here.")</p>
+                }
+            }
+        </div>
+    </div>
+</main>
+
+@code {
+    [Parameter] public EventCallback<OneDriveItem> Open { get; set; }
+    [Parameter] public EventCallback Exit { get; set; }
+    [Parameter] public EventCallback CloseBook { get; set; }
+    [Parameter] public bool Reading { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string Message { get; set; } = "";
+    [Parameter] public EventCallback<string> MessageChanged { get; set; }
+
+    Task ClearError() => Message.Length == 0 ? Task.CompletedTask : MessageChanged.InvokeAsync("");
+
+    sealed class Folder(string name)
+    {
+        public string Name => name;
+        public string Filter = "";
+        public double Scroll;
+        public List<OneDriveItem> Items = [];
+        public bool Loading = true, Failed;
+    }
+
+    readonly List<Folder> path = [];
+    Folder Current => path[^1];
+    public string[] PathNames => path.Skip(1).Select(folder => folder.Name).ToArray();
+    ElementReference list, crumbs;
+    DotNetObjectReference<OneDriveBrowser>? reference;
+    bool restore, bookEntry;
+
+    protected override async Task OnInitializedAsync()
+    {
+        path.Add(new(Drive.RootName));
+        reference = DotNetObjectReference.Create(this);
+        await JS.InvokeVoidAsync("rack.driveStart", reference);
+        await Load();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Reading && !bookEntry)
+        {
+            bookEntry = true;
+            await JS.InvokeVoidAsync("rack.drivePush", path.Count + 1);
+        }
+        if (restore && !Reading && !Busy)
+        {
+            restore = false;
+            await JS.InvokeVoidAsync("rack.driveRestore", list, crumbs, Current.Scroll);
+        }
+    }
+
+    async Task Load()
+    {
+        var folder = Current;
+        await ClearError();
+        folder.Loading = true;
+        folder.Failed = false;
+        try { folder.Items = await Drive.GetContentsAsync(PathNames); }
+        catch (JSException) { folder.Failed = true; }
+        finally { folder.Loading = false; restore = true; }
+    }
+
+    async Task Filter(string value)
+    {
+        Current.Filter = value;
+        await ClearError();
+        Current.Scroll = 0;
+        restore = true;
+    }
+
+    async Task Select(OneDriveItem item)
+    {
+        if (Busy || Reading || Current.Loading) return;
+        Current.Scroll = await JS.InvokeAsync<double>("rack.driveScroll", list);
+        if (!item.IsFolder)
+        {
+            await Open.InvokeAsync(item);
+            restore = true;
+            return;
+        }
+        path.Add(new(item.Name));
+        await JS.InvokeVoidAsync("rack.drivePush", path.Count);
+        await Load();
+    }
+
+    public Task Back() => JS.InvokeVoidAsync("history.back").AsTask();
+
+    Task GoTo(int index) => index == path.Count - 1 ? Task.CompletedTask :
+        JS.InvokeVoidAsync("history.go", index + 1 - path.Count).AsTask();
+
+    [JSInvokable]
+    public async Task NavigateBack(int depth)
+    {
+        if (Busy)
+        {
+            await JS.InvokeVoidAsync("rack.drivePush", path.Count + (bookEntry ? 1 : 0));
+            return;
+        }
+        await ClearError();
+        if (bookEntry)
+        {
+            bookEntry = false;
+            await CloseBook.InvokeAsync();
+        }
+        if (depth < 1) { await Exit.InvokeAsync(); return; }
+        if (depth < path.Count) path.RemoveRange(depth, path.Count - depth);
+        restore = true;
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await JS.InvokeVoidAsync("rack.driveStop");
+        reference?.Dispose();
+    }
+}

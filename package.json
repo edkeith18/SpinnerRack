@@ -1,10 +1,10 @@
 {
   "name": "spinnerrack",
   "version": "1.0.0",
-  "description": "A standalone .NET 10 Blazor WebAssembly reader for JPEG comics in ZIP (.cbz) and RAR (.cbr) archives. SharpCompress runs in the browser. No account, API or upload is involved.",
+  "description": "A standalone .NET 10 Blazor WebAssembly reader for JPEG comics in ZIP (.cbz) and RAR (.cbr) archives. SharpCompress runs in the browser. Open local comics or browse OneDrive with read-only access.",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "esbuild Scripts/oneDrive.js --bundle --minify --format=esm --outfile=wwwroot/oneDrive.js && esbuild Scripts/redirect.js --bundle --minify --format=iife --outfile=wwwroot/redirect.js"
   },
   "repository": {
     "type": "git",

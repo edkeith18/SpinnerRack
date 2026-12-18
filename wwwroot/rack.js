@@ -49,6 +49,27 @@ function createStationClock(svg, total) {
 }
 
 window.rack = {
+    // Keep opaque depths in browser history, never filenames or download URLs.
+    driveStart(component) {
+        this.driveStop()
+        this.driveSession = crypto.randomUUID()
+        this.onDrivePop = e => component.invokeMethodAsync("NavigateBack",
+            e.state?.driveSession === this.driveSession ? e.state.depth : 0)
+        window.addEventListener("popstate", this.onDrivePop)
+        this.drivePush(1)
+    },
+    drivePush(depth) {
+        history.pushState({ ...history.state, driveSession: this.driveSession, depth }, "")
+    },
+    driveStop() {
+        window.removeEventListener("popstate", this.onDrivePop)
+        this.onDrivePop = null
+    },
+    driveScroll: list => list.scrollTop,
+    driveRestore(list, crumbs, top) {
+        list.scrollTop = top
+        crumbs.scrollLeft = crumbs.scrollWidth
+    },
     // Boosted scheduler.yield continuations can starve painting between reads.
     yield: () => window.scheduler?.postTask?.(() => {}, {priority:'background'})
         ?? new Promise(resolve => setTimeout(resolve, 0)),
@@ -82,11 +103,17 @@ window.rack = {
         if (document.fullscreenElement) document.exitFullscreen()
         else root.requestFullscreen?.().catch(() => {})
     },
+    // Blazor caches JS function references. Keep the method stable across books.
+    stop() {
+        this.readerController?.abort()
+        this.readerController = null
+    },
     start(reader) {
+        this.stop()
         const dialog = document.querySelector('#reader dialog')
         const view = document.querySelector('#viewport')
-        const controller = new AbortController()
-        const options = {signal: controller.signal}
+        this.readerController = new AbortController()
+        const options = {signal: this.readerController.signal}
         const send = key => reader.invokeMethodAsync('Key', key)
         document.addEventListener('keydown', e => {
             if (document.querySelector(".opening") || dialog.open || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input')) return
@@ -136,6 +163,5 @@ window.rack = {
                 activate(end.clientX, end.clientY)
             }
         }, {...options, passive: false})
-        this.stop = () => controller.abort()
     }
 }

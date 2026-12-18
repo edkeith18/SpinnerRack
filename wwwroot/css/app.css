@@ -140,3 +140,78 @@ button:disabled { opacity:.35 }
     .station { animation-duration:0s }
     .welcome.opening > :is(.brand,.drop,footer) { transition:none }
 }
+
+/* OneDrive */
+.drive-launch {
+    width:max(calc(26.45 * var(--unit)), 215px);
+    margin-top:clamp(12px, 2.5dvh, 30px); min-height:clamp(46px, 6dvh, 70px);
+    display:flex; align-items:center; justify-content:center; gap:.6em;
+    border:1px solid #ffedcb99; background:#071727e8;
+    font-size:clamp(15px, calc(1.44 * var(--unit)), 26px)
+}
+.drive-launch:hover { background:#153451 }
+.drive-launch svg { width:1.25em }
+.drive-launch .drive-cloud { width:1.7em }
+.drive-browser:not([hidden]) {
+    position:fixed; inset:0; display:flex; flex-direction:column;
+    color:#ffefda; background:linear-gradient(115deg,#071727,#061423);
+    font:700 clamp(18px, 3.65vw, 29px)/1.25 Lato, sans-serif;
+    --edge:clamp(14px, 3vw, 30px)
+}
+.drive-banner {
+    height:clamp(110px, 25vw, 22dvh); flex:none; display:flex; align-items:center;
+    padding-left:max(5vw, (100vw - 1080px) / 2); overflow:hidden;
+    background:#0c213b url('../night-train.webp') center 38% / cover no-repeat
+}
+.drive-banner span {
+    font:400 min(10vw, 9dvh)/1 Anton,sans-serif; transform:scaleX(.61); transform-origin:left;
+    text-shadow:0 2px 6px #021021; color:#ffebcd
+}
+.drive-body {
+    display:flex; flex-direction:column; min-height:0; flex:1;
+    width:min(100%, 1140px); margin:auto; padding:0 var(--edge)
+}
+.drive-heading,.crumbs,.drive-search,.drive-row { display:flex; align-items:center }
+.drive-heading { border-bottom:1px solid #6488a5; gap:.55em; min-height:clamp(56px,9vw,80px) }
+.drive-heading h1 { font:inherit; font-size:1.15em; margin:0 }
+.drive-heading .drive-cloud { width:1.87em }
+.drive-browser button { border-radius:4px; padding:0 }
+.drive-browser svg:not(.drive-cloud) {
+    fill:none; stroke:currentColor; stroke-width:2.4; stroke-linejoin:round; stroke-linecap:round;
+    width:1.25em; flex:none
+}
+.drive-heading button { width:1.8em; min-width:44px; display:grid; place-items:center; margin-left:-.2em }
+.crumbs { flex:none; gap:.64em; overflow-x:auto; white-space:nowrap; font-size:.93em; min-height:clamp(52px,8vw,70px) }
+.crumbs span { color:#a4bed3; font-size:1.4em }
+.crumbs button { padding:0 .2em }
+.drive-search {
+    height:clamp(46px,7.5vw,62px); margin:0 .2em .6em; border:1.5px solid #96afc5;
+    border-radius:10px; background:#172c3e; padding-left:.7em; gap:.7em; flex:none;
+    font-size:.93em; font-weight:400
+}
+.drive-search:focus-within { border-color:#ffb041 }
+.drive-search input { flex:1; width:0; background:none; border:none; outline:none }
+.drive-search input::placeholder { color:#c1ccd7 }
+.drive-search button { min-width:44px; font-size:1.4em }
+.drive-list { min-height:0; overflow:auto; overscroll-behavior:contain; padding-bottom:env(safe-area-inset-bottom) }
+.drive-browser .drive-row {
+    width:100%; text-align:left; padding:.5em .36em .5em .65em; gap:1.24em;
+    min-height:clamp(56px,9vw,74px); border-radius:0; border-bottom:1px solid #486e8c
+}
+.drive-row span { flex:1; overflow-wrap:anywhere }
+.drive-row svg:first-child { color:#ffa428; width:1.65em }
+.drive-row svg.chevron { width:.72em }
+.drive-body p { margin:.6em .25em; font-size:.85em }
+.drive-body p button { color:#ffb041 }
+@media (max-aspect-ratio:1/1) {
+    .drive-launch { align-self:center; width:max(210px, calc(32 * var(--unit))); margin-top:1.8dvh; font-size:clamp(14px,3vw,22px) }
+}
+@media (max-height:540px) {
+    .drive-banner { height:15dvh }
+    .drive-heading,.crumbs { min-height:44px }
+    .drive-search { height:44px; margin-bottom:.15em }
+    .drive-browser:not([hidden]) { font-size:19px }
+    .drive-browser .drive-row { min-height:52px }
+    .drive-launch { width:max(188px, 28vw); margin-top:8px; min-height:40px; font-size:14px }
+    .welcome:not(.opening) footer { padding-top:6px }
+}

@@ -1,12 +1,13 @@
 # SpinnerRack by IvyTronics
 
-A standalone .NET 10 Blazor WebAssembly reader for JPEG comics in ZIP (.cbz) and RAR (.cbr) archives. SharpCompress runs in the browser. No account, API or upload is involved.
+A standalone .NET 10 Blazor WebAssembly reader for JPEG comics in ZIP (.cbz) and RAR (.cbr) archives. SharpCompress runs in the browser. Local reading requires no account. Optional Microsoft sign-in enables read-only OneDrive access.
 
 ## Run locally
 
-Install the .NET 10 SDK and run these commands from the project root.
+Install the .NET 10 SDK and Node.js 24 with npm, then run these commands from the project root.
 
 ```powershell
+npm ci
 dotnet restore
 dotnet run
 ```
@@ -18,6 +19,16 @@ Open the localhost URL printed by the development server. Choose **Open comic** 
 - Press W for fit to width, P for fit to page and F for fullscreen. Press Escape to leave browser fullscreen.
 
 The browser stores the page number under a key containing the filename, byte length and modification time. Fit mode is shared across books. Reopen the same file to resume. Progress is local to this browser and site and can disappear if storage is cleared or blocked.
+
+## OneDrive
+
+Choose **Sign in with Microsoft**, then **Browse OneDrive**. The browser starts at the configured folder and excludes shared shortcuts. The filter searches the loaded directory locally. Closing a OneDrive comic returns to that directory.
+
+Configure OneDrive in wwwroot/appsettings.json. RootFolder is a path relative to the signed-in drive, such as Comic books or Library/Comics. The app uses delegated Files.Read and downloads selected archives into browser memory. No comics or reading preferences are written to OneDrive. The root limits navigation in the app. The underlying Microsoft permission applies to the signed-in drive.
+
+Register the full redirect.html URL for each site as a single-page application redirect in Microsoft Entra, including the project subpath on GitHub Pages. Keep client secrets out of this client-side application.
+
+Edit Scripts/oneDrive.js and Scripts/redirect.js, then run npm run build to regenerate the tracked bundles. The .NET build runs this step automatically. GitHub Actions installs dependencies from package-lock.json before publishing.
 
 ## Archive support
 

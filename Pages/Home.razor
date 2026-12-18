@@ -2,22 +2,32 @@
 @using SpinnerRack.Services
 @using SpinnerRack.Components
 @inject ComicArchiveService Archive
+@inject OneDriveService Drive
 @inject IJSRuntime JS
 
+@if (browsing)
+{
+    <OneDriveBrowser @ref="browser" Open="OpenCloud" Exit="ExitDrive" CloseBook="Close"
+                     Reading="@(pages.Count > 0)" Busy="busy" @bind-Message="message" />
+}
 @if (pages.Count > 0)
 {
-    <ComicReader Pages="pages" Title="@title" StorageKey="@key" Close="Close" />
+    <ComicReader Pages="pages" Title="@title" StorageKey="@key" Close="CloseReader" />
 }
-@if (pages.Count == 0 || busy)
+@if (busy || (!browsing && pages.Count == 0))
 {
-    <WelcomeScreen Open="Open" Busy="busy" Message="@message" Filename="@title" Processed="processed" Total="total" />
+    <WelcomeScreen Open="Open" Browse="Browse" Busy="busy" Message="@message" Filename="@title" Processed="processed" Total="total" />
 }
 
 @code {
     List<PageImage> pages = [];
     string title = "", key = "", message = "";
-    bool busy;
+    bool busy, browsing;
     int processed, total;
+    OneDriveBrowser? browser;
+
+    void Browse() { message = ""; browsing = true; }
+    void ExitDrive() { message = ""; browsing = false; }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -30,27 +40,54 @@
         }
     }
 
-    async Task Open(InputFileChangeEventArgs e)
+    Task Open(InputFileChangeEventArgs e)
     {
-        if (busy || e.FileCount == 0) return;
+        if (e.FileCount == 0) return Task.CompletedTask;
+        var file = e.GetMultipleFiles(e.FileCount)[0];
+        return OpenBook(file.Name, file.Size,
+            $"SpinnerRack:{file.Name}:{file.Size}:{file.LastModified.ToUnixTimeMilliseconds()}",
+            async () => {
+                await using var input = file.OpenReadStream(ComicArchiveService.MaxArchiveBytes);
+                return await Archive.Open(input, file.Size, Progress);
+            });
+    }
+
+    Task OpenCloud(OneDriveItem item) =>
+        OpenBook(item.Name, item.Size, $"SpinnerRack:OneDrive:{item.Id}:{item.Size}", async () =>
+        {
+            await using var download = await Drive.DownloadAsync(browser!.PathNames, item);
+            await using var input = await download.OpenReadStreamAsync(ComicArchiveService.MaxArchiveBytes);
+            return await Archive.Open(input, download.Length, Progress);
+        });
+
+    void Progress(int done, int count)
+    {
+        processed = done;
+        total = count;
+        StateHasChanged();
+    }
+
+    async Task OpenBook(string name, long size, string storageKey, Func<Task<List<PageImage>>> load)
+    {
+        if (busy) return;
         busy = true;
+        title = name;
+        key = storageKey;
         message = "";
         processed = total = 0;
         try
         {
-            var file = e.GetMultipleFiles(e.FileCount)[0];
-            title = file.Name;
-            key = $"SpinnerRack:{file.Name}:{file.Size}:{file.LastModified.ToUnixTimeMilliseconds()}";
-            pages = await Archive.Open(file, (done, count) => {
-                processed = done;
-                total = count;
-                StateHasChanged();
-            });
+            if (size > ComicArchiveService.MaxArchiveBytes)
+                throw new InvalidDataException("Choose an archive under 128 MiB.");
+            pages = await load();
         }
         catch (InvalidDataException ex) { message = ex.Message; }
+        catch (JSException) when (browsing) { message = "Couldn’t download this book. Check your connection and try again."; }
         catch { message = "Couldn’t open this comic. Check for damage, encryption or missing volumes."; }
         finally { if (pages.Count == 0) busy = false; }
     }
+
+    Task CloseReader() => browsing ? browser!.Back() : Close();
 
     async Task Close()
     {

@@ -1,4 +1,4 @@
-﻿import { PublicClientApplication } from "@azure/msal-browser";
+import { PublicClientApplication } from "@azure/msal-browser";
 
 let msal;
 
@@ -28,53 +28,72 @@ export function getUsername() {
     return msal.getActiveAccount()?.username ?? null;
 }
 
-export async function getRootContents(rootFolder) {
+const graph = "https://graph.microsoft.com/v1.0/me/drive/";
+const compare = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+function drivePath(root, folders) {
+    const parts = [...root.split("/").filter(Boolean), ...folders];
+    if (!root.trim() || parts.some(p => !p || p === "." || p === ".." || /[\\/]/.test(p)))
+        throw new Error("Invalid OneDrive path.");
+    return parts.length ? graph + "root:/" + parts.map(encodeURIComponent).join("/") : graph + "root";
+}
+
+async function authorize() {
     const account = msal.getActiveAccount();
+    if (!account) throw new Error("Sign in required.");
+    const result = await msal.acquireTokenSilent({ scopes: ["Files.Read"], account });
+    return { Authorization: "Bearer " + result.accessToken };
+}
 
-    if (!account)
-        throw new Error("Not signed in.");
+async function metadata(url, headers) {
+    if (new URL(url).origin !== "https://graph.microsoft.com")
+        throw new Error("Invalid Graph page.");
+    const response = await fetch(url, { headers, redirect: "error" });
+    if (!response.ok) throw new Error("OneDrive request failed: " + response.status);
+    return response.json();
+}
 
-    const result = await msal.acquireTokenSilent({
-        scopes: ["Files.Read"],
-        account: account
-    });
-
-    const folder = encodeURIComponent(rootFolder);
-
-    let url =
-        `https://graph.microsoft.com/v1.0/me/drive/root:/${folder}:/children` +
-        `?$select=id,name,folder,file,size,remoteItem`;
-
+export async function getContents(root, folders) {
+    const headers = await authorize();
+    const path = drivePath(root, folders);
+    let url = path + (path === graph + "root" ? "" : ":") +
+        "/children?$select=id,name,folder,file,size,remoteItem";
     const items = [];
-
     while (url) {
-        const response = await fetch(url, {
-            headers: {
-                Authorization: "Bearer " + result.accessToken
-            }
-        });
-
-        if (!response.ok)
-            throw new Error(`OneDrive error: ${response.status}`);
-
-        const data = await response.json();
-
+        const data = await metadata(url, headers);
         for (const item of data.value) {
-            if (item.remoteItem)
-                continue;
-
-            if (item.folder || /\.(cbz|cbr)$/i.test(item.name)) {
-                items.push({
-                    id: item.id,
-                    name: item.name,
-                    isFolder: !!item.folder,
-                    size: item.size
-                });
-            }
+            if (item.remoteItem || !(item.folder || (item.file && /\.cb[rz]$/i.test(item.name)))) continue;
+            items.push({ id: item.id, name: item.name, isFolder: !!item.folder, size: item.size });
         }
-
-        url = data["@odata.nextLink"] ?? null;
+        url = data["@odata.nextLink"];
     }
+    return items.sort((a, b) => b.isFolder - a.isFolder || compare.compare(a.name, b.name));
+}
 
-    return items;
+export async function download(root, folders, item, limit) {
+    // Revalidate the selected path before using its short-lived download URL.
+    const path = drivePath(root, [...folders, item.name]);
+    const file = await metadata(path + "?$select=id,size,file,remoteItem,@microsoft.graph.downloadUrl", await authorize());
+    const url = file["@microsoft.graph.downloadUrl"];
+    if (file.id !== item.id || file.remoteItem || !file.file || file.size > limit ||
+        !url || new URL(url).protocol !== "https:") throw new Error("File unavailable.");
+
+    // Graph preauthorizes this URL. Never forward the Graph token to the file host.
+    const response = await fetch(url, { credentials: "omit", cache: "no-store" });
+    if (!response.ok || !response.body) throw new Error("Download failed.");
+    const reader = response.body.getReader();
+    const chunks = [];
+    let bytes = 0;
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        bytes += value.byteLength;
+        if (bytes > limit || bytes > file.size) {
+            await reader.cancel();
+            throw new Error("Unexpected download size.");
+        }
+        chunks.push(value);
+    }
+    if (bytes !== file.size) throw new Error("Incomplete download.");
+    return new Blob(chunks);
 }

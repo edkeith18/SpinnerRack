@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.JSInterop;
 using SharpCompress.Archives;
 using SharpCompress.Common;
@@ -12,14 +11,14 @@ public record PageImage(string Name, string Url);
 public class ComicArchiveService(IJSRuntime js)
 {
     const int MiB = 1024 * 1024;
+    public const int MaxArchiveBytes = 128 * MiB;
     const int MaxPage = 32 * MiB;
 
-    public async Task<List<PageImage>> Open(IBrowserFile file, Action<int, int> progress)
+    public async Task<List<PageImage>> Open(Stream input, long sizeInBytes, Action<int, int> progress)
     {
-        if (file.Size > 128 * MiB)
+        if (sizeInBytes > MaxArchiveBytes)
             throw new InvalidDataException("Choose an archive under 128 MiB.");
-        using var archive = new MemoryStream((int)file.Size);
-        await using var input = file.OpenReadStream(128 * MiB);
+        using var archive = new MemoryStream((int)sizeInBytes);
         await input.CopyToAsync(archive);
         var bytes = archive.GetBuffer();
         if (archive.Length < 4 || !(bytes.AsSpan().StartsWith("PK"u8) ||

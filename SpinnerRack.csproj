@@ -14,6 +14,11 @@
     <Content Include="$(IntermediateOutputPath)index.html" Link="wwwroot/index.html" />
   </ItemGroup>
 
+  <Target Name="BundleOneDrive" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Exec Command="npm ci" Condition="!Exists('node_modules/esbuild/package.json') Or !Exists('node_modules/@azure/msal-browser/package.json')" />
+    <Exec Command="npm run build" />
+  </Target>
+
   <!-- The standalone SDK rewrites JavaScript placeholders but leaves CSS links unhashed. -->
   <Target Name="VersionStylesheet" BeforeTargets="PrepareForBuild">
     <GetFileHash Files="wwwroot/css/app.css" Algorithm="SHA256">

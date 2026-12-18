@@ -1,4 +1,4 @@
-﻿using Microsoft.JSInterop;
+using Microsoft.JSInterop;
 
 namespace SpinnerRack.Services;
 
@@ -59,14 +59,22 @@ public sealed class OneDriveService(
             await module.DisposeAsync();
     }
 
-    public async Task<List<OneDriveItem>> GetRootContentsAsync()
+    private string RootFolder => configuration["OneDrive:RootFolder"]
+        ?? throw new InvalidOperationException("Missing RootFolder.");
+
+    public string RootName => RootFolder.Trim('/').Split('/').Last() is { Length: > 0 } name
+        ? name : "OneDrive";
+
+    public async Task<List<OneDriveItem>> GetContentsAsync(string[] folders)
     {
         await InitializeAsync();
+        return await module!.InvokeAsync<List<OneDriveItem>>("getContents", RootFolder, folders);
+    }
 
-        var rootFolder = configuration["OneDrive:RootFolder"]
-            ?? throw new InvalidOperationException("Missing RootFolder.");
-
-        return await module!.InvokeAsync<List<OneDriveItem>>(
-            "getRootContents", rootFolder);
+    public async Task<IJSStreamReference> DownloadAsync(string[] folders, OneDriveItem item)
+    {
+        await InitializeAsync();
+        return await module!.InvokeAsync<IJSStreamReference>(
+            "download", RootFolder, folders, item, ComicArchiveService.MaxArchiveBytes);
     }
 }
