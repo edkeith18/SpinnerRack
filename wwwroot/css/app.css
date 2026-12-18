@@ -83,14 +83,14 @@ button:disabled { opacity:.35 }
 #viewport.wide img { height:auto }
 
 #reader dialog {
-    width:min(23rem, 33.33vw); max-height:33.33dvh; margin:auto;
-    padding:min(1rem, 2vw, 2dvh); text-align:center;
+    width:max-content; max-width:min(32rem, 90vw); max-height:90dvh; margin:auto;
+    padding:1rem; text-align:center;
     background:#1c1d20; color:#fff4d6; border:1px solid #ffca31;
-    border-radius:10px; font-size:clamp(12px, 3.3vw, 16px);
+    border-radius:10px; font-size:clamp(15px, 3.3vw, 16px);
     overscroll-behavior:contain
 }
 #reader dialog::backdrop { background:#0009 }
-#book-name { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+#book-name { display:block; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.35 }
 .book-actions { display:flex; flex-wrap:wrap; gap:min(8px, 1dvh); margin:min(16px, 2dvh) 0 }
 .book-actions button {
     flex:1 0 7em; padding:0 2px; min-height:min(44px, 10dvh);
@@ -101,8 +101,8 @@ button:disabled { opacity:.35 }
 .book-actions button:focus-visible { outline:2px solid white; outline-offset:2px }
 #book-position { font-variant-numeric:tabular-nums; color:#ddd }
 @media (max-height:480px) {
-    #reader dialog { font-size:clamp(10px, 3.5dvh, 14px); padding:1dvh }
-    .book-actions { margin:1dvh 0 }
+    #reader dialog { font-size:15px; padding:.75rem 1rem }
+    .book-actions { margin:.625rem 0 }
 }
 
 /* Keep the same artwork under both the welcome screen and the station clock. */
