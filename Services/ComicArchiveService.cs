@@ -32,7 +32,8 @@ public class ComicArchiveService(IJSRuntime js)
 #endif
         using var book = ArchiveFactory.OpenArchive(archive);
         var slice = Stopwatch.StartNew();
-        int entries = 0, totalPages = 0;
+        int entries = 0;
+        var entriesToRead = new List<IArchiveEntry>();
         long declared = 0;
         foreach (var entry in book.Entries)
         {
@@ -40,24 +41,29 @@ public class ComicArchiveService(IJSRuntime js)
                 throw new InvalidDataException("Too many entries, an oversized file or an encrypted archive.");
             if ((declared += Math.Max(0, entry.Size)) > 256 * MiB)
                 throw new InvalidDataException("Comic exceeds the extraction limits.");
-            if (IsPage(entry)) totalPages++;
+            if (IsPage(entry)) entriesToRead.Add(entry);
             if (entries % 64 == 0 && slice.ElapsedMilliseconds >= 8)
             {
                 await js.InvokeVoidAsync("rack.yield");
                 slice.Restart();
             }
         }
+        int totalPages = entriesToRead.Count;
         if (totalPages == 0) throw new InvalidDataException("No JPEG pages found.");
 #if DEBUG
         Console.WriteLine($"Archive metadata: {timer.Elapsed.TotalMilliseconds:F2} ms, {totalPages} pages, solid={book.IsSolid}");
 #endif
+        // Seekable entries can be read cover-first. Solid archives must stay sequential.
+        var order = Enumerable.Range(0, totalPages)
+            .OrderBy(i => NaturalKey(entriesToRead[i].Key!.Replace('\\', '/')), StringComparer.OrdinalIgnoreCase)
+            .ToArray();
         progress(0, totalPages);
         var pages = new List<PageImage>(totalPages);
         var buffer = new byte[65536];
         using var page = new MemoryStream();
         long total = 0;
 
-        async Task Process(IEntry entry, Stream stream, bool jpeg)
+        async Task Process(Stream stream, int? index)
         {
             page.SetLength(0);
             long size = 0;
@@ -68,16 +74,16 @@ public class ComicArchiveService(IJSRuntime js)
                 total += count;
                 if (size > MaxPage || total > 256 * MiB)
                     throw new InvalidDataException("Comic exceeds the extraction limits.");
-                if (jpeg) page.Write(buffer, 0, count);
+                if (index.HasValue) page.Write(buffer, 0, count);
                 if (slice.ElapsedMilliseconds >= 8)
                 {
                     await js.InvokeVoidAsync("rack.yield");
                     slice.Restart();
                 }
             }
-            if (!jpeg) return;
-            var url = await js.InvokeAsync<string>("rack.image", page.ToArray());
-            pages.Add(new(entry.Key!.Replace('\\', '/'), url));
+            if (index is not int i) return;
+            var url = await js.InvokeAsync<string>("rack.image", page.ToArray(), i == order[0]);
+            pages.Add(new(entriesToRead[i].Key!.Replace('\\', '/'), url));
             progress(pages.Count, totalPages);
         }
 
@@ -91,21 +97,20 @@ public class ComicArchiveService(IJSRuntime js)
                 {
                     if (reader.Entry.IsDirectory) continue;
                     using var stream = reader.OpenEntryStream();
-                    await Process(reader.Entry, stream, IsPage(reader.Entry));
+                    await Process(stream, IsPage(reader.Entry) ? pages.Count : null);
                 }
             }
             else
             {
-                foreach (var entry in book.Entries)
+                foreach (int i in order)
                 {
-                    if (!IsPage(entry)) continue;
-                    using var stream = entry.OpenEntryStream();
-                    await Process(entry, stream, jpeg: true);
+                    using var stream = entriesToRead[i].OpenEntryStream();
+                    await Process(stream, i);
                 }
             }
             if (pages.Count != totalPages)
                 throw new InvalidDataException("The archive did not contain all expected pages.");
-            return pages.OrderBy(p => NaturalKey(p.Name), StringComparer.OrdinalIgnoreCase).ToList();
+            return book.IsSolid ? order.Select(i => pages[i]).ToList() : pages;
         }
         catch
         {

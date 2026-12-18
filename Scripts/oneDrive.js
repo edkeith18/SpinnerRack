@@ -94,6 +94,19 @@ export async function download(root, folders, item, limit) {
     if (new URL(url).protocol !== "https:")
         throw new Error("Invalid download URL protocol.");
 
+    const clock = document.querySelector(".downloading .timepiece");
+    const counter = document.querySelector(".downloading .bytes");
+    const mb = n => (n / 1e6).toFixed(file.size < 100000 ? 3 : 1);
+    let lastPaint = 0;
+    function report(bytes) {
+        if (!clock || !counter || !file.size) return;
+        lastPaint = performance.now();
+        counter.textContent = mb(bytes) + " of " + mb(file.size) + " MB";
+        clock.setAttribute("aria-valuenow", Math.floor(100 * bytes / file.size));
+        window.rack.clockProgress(clock.querySelector("svg"), 100 * bytes / file.size, 100);
+    }
+    report(0);
+
     // Graph preauthorizes this URL. Never forward the Graph token to the file host.
     const response = await fetch(url, { credentials: "omit", cache: "no-store" });
     if (!response.ok || !response.body) throw new Error("Download failed.");
@@ -109,7 +122,9 @@ export async function download(root, folders, item, limit) {
             throw new Error("Unexpected download size.");
         }
         chunks.push(value);
+        if (performance.now() - lastPaint >= 80) report(bytes);
     }
     if (bytes !== file.size) throw new Error("Incomplete download.");
+    report(bytes);
     return new Blob(chunks);
 }

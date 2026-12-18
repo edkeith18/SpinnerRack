@@ -1,14 +1,10 @@
-@inject IJSRuntime JS
-
-<section class="station" aria-label="Opening comic">
+<section class="station @(Downloading ? "downloading" : "preparing")" aria-label="Opening comic">
     <div class="station-brand">
         <div class="imprint">IVYTRONICS</div>
         <div>SpinnerRack</div>
     </div>
-    <div class="timepiece" role="progressbar" aria-label="Pages prepared"
-         aria-valuemin="0" aria-valuenow="@(Total > 0 ? Processed : (int?)null)"
-         aria-valuemax="@(Total > 0 ? Total : (int?)null)">
-        <svg @ref="clock" viewBox="0 0 320 320" aria-hidden="true">
+    <div class="timepiece" role="progressbar" aria-label="Download" aria-hidden="@(!Downloading)">
+        <svg viewBox="0 0 320 320" aria-hidden="true">
             <ClockFace />
             <circle class="station-arc" cx="160" cy="160" r="154" pathLength="1"
                     fill="none" stroke="#ffb342" stroke-width="4" stroke-dasharray="1"
@@ -23,21 +19,35 @@
             <circle cx="160" cy="160" r="4" fill="#f2b355" />
         </svg>
     </div>
+    @if (!Downloading)
+    {
+        <div class="cover-reveal" aria-hidden="true" style="--boundary:@HiddenPercent%"
+             data-complete="@(Total > 0 && Processed == Total ? "yes" : "no")">
+            <img alt="" />
+            <img alt="" />
+        </div>
+    }
     <div class="station-copy" role="status">
-        <strong>@(Total == 0 ? "Opening book…" : "Preparing pages")</strong>
-        <div title="@Filename">@(Total == 0 ? Filename : $"{Processed} of {Total}")</div>
+        @if (Downloading)
+        {
+            <strong>Downloading comic</strong>
+            <div class="bytes"></div>
+        }
+        else
+        {
+            <strong>Preparing pages</strong>
+            <div>@(Total > 0 ? $"{Processed} of {Total}" : "...")</div>
+        }
+        <small>@Filename</small>
     </div>
 </section>
 
 @code {
+    string HiddenPercent => (Total == 0 ? 100 : 100.0 * (Total - Processed) / Total)
+        .ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    [Parameter] public bool Downloading { get; set; }
     [Parameter] public string Filename { get; set; } = "";
     [Parameter] public int Processed { get; set; }
     [Parameter] public int Total { get; set; }
-    ElementReference clock;
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (Total > 0)
-            await JS.InvokeVoidAsync("rack.clockProgress", clock, Processed, Total);
-    }
 }

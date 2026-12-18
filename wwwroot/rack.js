@@ -33,13 +33,13 @@ function createStationClock(svg, total) {
             return
         }
 
-        // Smooth the page cadence. Keep a small buffer so early arrivals and
-        // late frames don't restart the hand at every page boundary.
+        // Smooth the download cadence. Keep a small buffer so early arrivals and
+        // late frames don't restart the hand at each network chunk.
         interval = interval ? .8 * interval + .2 * sample : sample
         const remaining = actual - displayed
         const rate = 1 / (total * Math.max(1, interval))
         velocity = Math.max(remaining / 180, rate * Math.min(1.15, .65 + .2 * remaining * total))
-        // Finish within the existing reader dissolve, without delaying it.
+        // Finish within the clock fade, without delaying it.
         if (actual === 1) velocity = Math.max(velocity, remaining / 140)
         if (!frame) {
             lastFrame = now
@@ -47,6 +47,8 @@ function createStationClock(svg, total) {
         }
     }
 }
+
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 
 window.rack = {
     // Keep opaque depths in browser history, never filenames or download URLs.
@@ -79,16 +81,31 @@ window.rack = {
     },
     async revealReader() {
         const welcome = document.querySelector(".welcome")
+        const cover = welcome?.querySelector(".cover-reveal")
         const image = document.querySelector("#viewport img")
-        if (image) await image.decode().catch(() => {})
-        if (!welcome || matchMedia("(prefers-reduced-motion: reduce)").matches) return
-        const clock = welcome.querySelector(".station")
-        if (!clock || !Number(getComputedStyle(clock).opacity)) return
-        await welcome.animate([{opacity: 1}, {opacity: 0}], {
-            duration: 280, easing: "ease-in", fill: "forwards"
-        }).finished.catch(() => {})
+        if (!cover || !image || reducedMotion.matches) return
+        await image.decode().catch(() => {})
+        if (!image.naturalWidth || !Number(getComputedStyle(cover.closest(".station")).opacity)) return
+
+        const start = cover.getBoundingClientRect()
+        const target = image.getBoundingClientRect()
+        if (start.height) {
+            const scale = Math.min(target.width / image.naturalWidth, target.height / image.naturalHeight)
+            const zoom = scale * image.naturalHeight / start.height
+            const dy = target.top + target.height / 2 - start.top - start.height / 2
+            cover.animate([{ transform: 'translateY(calc(-50% + ' + dy + 'px)) scale(' + zoom + ')' }],
+                { duration: 360, easing: 'ease-in-out', fill: 'forwards' })
+        }
+        await welcome.animate([{ opacity: 1, offset: .55 }, { opacity: 0 }],
+            { duration: 360, fill: 'forwards' }).finished.catch(() => {})
     },
-    image: bytes => URL.createObjectURL(new Blob([bytes], {type: 'image/jpeg'})),
+    image(bytes, isCover) {
+        const url = URL.createObjectURL(new Blob([bytes], {type: 'image/jpeg'}))
+        if (isCover) {
+            for (const img of document.querySelectorAll('.cover-reveal img')) img.src = url
+        }
+        return url
+    },
     release: urls => urls.forEach(url => URL.revokeObjectURL(url)),
     get(key) {
         try { return localStorage.getItem(key) } catch { return null }
