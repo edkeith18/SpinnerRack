@@ -39,4 +39,11 @@
     <PackageReference Include="SharpCompress" Version="0.50.12" />
   </ItemGroup>
 
+  <!-- GitHub Pages needs a physical index for direct links and refreshes. -->
+  <Target Name="PublishFriendsEntry" AfterTargets="Publish">
+    <MakeDir Directories="$(PublishDir)wwwroot/friends" />
+    <WriteLinesToFile File="$(PublishDir)wwwroot/friends/index.html"
+      Lines="$([MSBuild]::Escape($([System.IO.File]::ReadAllText('$(PublishDir)wwwroot/index.html').Replace('&lt;base href=&quot;./&quot;', '&lt;base href=&quot;../&quot;'))))"
+      Overwrite="true" />
+  </Target>
 </Project>

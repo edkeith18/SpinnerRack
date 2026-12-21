@@ -37,7 +37,7 @@ button:disabled { opacity:.35 }
     text-shadow:0 .015em .05em #0004
 }
 .drop {
-    position:relative; display:grid; width:calc(26.45 * var(--unit)); gap:calc(1.24 * var(--unit));
+    position:relative; display:grid;
     text-align:center; font-size:max(13px, calc(1.91 * var(--unit)))
 }
 .drop b {
@@ -45,7 +45,7 @@ button:disabled { opacity:.35 }
     border-radius:calc(.55 * var(--unit)); background:#f9a735; color:#090603;
     font:400 max(24px, calc(3.58 * var(--unit)))/1 Anton,sans-serif; text-shadow:none
 }
-.drop input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer }
+.drop input, .drop-zone input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer }
 .drop:hover b { background:#ffba51 }
 .drop:focus-within b { outline:3px solid #ffedcb; outline-offset:4px }
 .welcome footer {
@@ -58,7 +58,6 @@ button:disabled { opacity:.35 }
 }
 @media (max-aspect-ratio: 7/5) {
     .welcome { --shade:linear-gradient(110deg,#07152ca6,transparent 62%),linear-gradient(transparent 78%,#040915cc) }
-    .drop { width:max(29vw, 172px) }
 }
 @media (max-aspect-ratio: 1/1) {
     .welcome {
@@ -67,13 +66,12 @@ button:disabled { opacity:.35 }
         background-position:96% center; padding:5dvh 6vw max(3dvh, env(safe-area-inset-bottom))
     }
     .brand h1 { text-shadow:0 .02em .09em #040d20 }
-    .drop { margin:auto auto 0; width:max(210px, calc(32 * var(--unit))); font-size:max(15px, calc(2 * var(--unit))) }
+    .drop { margin:auto auto 0; font-size:max(15px, calc(2 * var(--unit))) }
     .drop b { height:max(52px, calc(7 * var(--unit))); font-size:max(28px, calc(4 * var(--unit))) }
     .welcome footer { margin-top:3dvh; padding-top:0 }
 }
 @media (orientation:landscape) and (max-height:520px) {
     .welcome { padding-block:5dvh 3dvh }
-    .drop { width:max(174px, 28vw) }
     .welcome small { margin-top:.3em }
 }
 
@@ -107,7 +105,7 @@ button:disabled { opacity:.35 }
 
 /* Keep the same artwork under both the welcome screen and the station clock. */
 .welcome.opening { position:fixed; inset:0; z-index:1; overflow:hidden }
-.welcome.opening > :is(.brand,.drop,footer) { opacity:0; transition:opacity 220ms 80ms; pointer-events:none }
+.welcome.opening > :is(.brand,.drop,.drop-zone,footer) { opacity:0; transition:opacity 220ms 80ms; pointer-events:none }
 .station {
     --dial:min(37dvh, 70vw);
     position:absolute; inset:0; display:flex; flex-direction:column; align-items:center;
@@ -138,13 +136,12 @@ button:disabled { opacity:.35 }
 }
 @media (prefers-reduced-motion:reduce) {
     .station { animation:none }
-    .welcome.opening > :is(.brand,.drop,footer) { transition:none }
+    .welcome.opening > :is(.brand,.drop,.drop-zone,footer) { transition:none }
 }
 
 /* OneDrive */
 .drive-launch {
-    width:max(calc(26.45 * var(--unit)), 215px);
-    margin-top:clamp(12px, 2.5dvh, 30px); min-height:clamp(46px, 6dvh, 70px);
+    min-height:clamp(46px, 6dvh, 70px);
     display:flex; align-items:center; justify-content:center; gap:.6em;
     border:1px solid #ffedcb99; background:#071727e8;
     font-size:clamp(15px, calc(1.44 * var(--unit)), 26px)
@@ -204,7 +201,7 @@ button:disabled { opacity:.35 }
 .drive-body p { margin:.6em .25em; font-size:.85em }
 .drive-body p button { color:#ffb041 }
 @media (max-aspect-ratio:1/1) {
-    .drive-launch { align-self:center; width:max(210px, calc(32 * var(--unit))); margin-top:1.8dvh; font-size:clamp(14px,3vw,22px) }
+    .drive-launch { font-size:clamp(14px,3vw,22px) }
 }
 @media (max-height:540px) {
     .drive-banner { height:15dvh }
@@ -212,7 +209,7 @@ button:disabled { opacity:.35 }
     .drive-search { height:44px; margin-bottom:.15em }
     .drive-browser:not([hidden]) { font-size:19px }
     .drive-browser .drive-row { min-height:52px }
-    .drive-launch { width:max(188px, 28vw); margin-top:8px; min-height:40px; font-size:14px }
+    .drive-launch { min-height:40px; font-size:14px }
     .welcome:not(.opening) footer { padding-top:6px }
 }
 .station-copy small {
@@ -247,3 +244,29 @@ button:disabled { opacity:.35 }
 @media (prefers-reduced-motion:reduce) {
     .timepiece,.cover-reveal img:last-child,.cover-reveal::after { transition:none }
 }
+
+.welcome :is(.drop,.drop-zone,.drive-launch) {
+    width:min(100%, max(225px, 26.45 * var(--unit)));
+    flex-shrink:0
+}
+.welcome :is(.drop-zone,.drive-launch) { margin-top:clamp(6px,1.6dvh,20px) }
+.drop-zone {
+    display:none; position:relative; place-items:center;
+    height:clamp(60px,13dvh,180px); border:2px dashed #ffedcb99;
+    border-radius:8px; font-size:clamp(15px,calc(1.5 * var(--unit)),26px);
+    transition:background-color .15s,border-color .15s
+}
+.drop-zone.dragging { border-color:#ffcb72; background:#ffc47226 }
+@media (any-pointer:fine) {
+    .drop-zone { display:grid }
+}
+@media (max-aspect-ratio:1/1) {
+    .welcome :is(.drop,.drop-zone,.drive-launch) {
+        align-self:center; width:min(100%, max(225px,32 * var(--unit)))
+    }
+}
+@media (max-height:465px) and (any-pointer:fine) {
+    .drop-zone { height:44px }
+    .welcome { padding-block:2dvh }
+}
+.drive-heading .sign-out { margin-left:auto; font-size:.8em; color:#ffb041; white-space:nowrap }

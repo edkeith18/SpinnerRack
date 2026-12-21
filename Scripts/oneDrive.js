@@ -85,6 +85,10 @@ export async function download(root, folders, item, limit) {
     if (!file.file)
         throw new Error("Missing file metadata.");
 
+    return streamFile(url, file, limit);
+}
+
+async function streamFile(url, file, limit, redirect = "follow") {
     if (file.size > limit)
         throw new Error("File exceeds size limit.");
 
@@ -108,7 +112,7 @@ export async function download(root, folders, item, limit) {
     report(0);
 
     // Graph preauthorizes this URL. Never forward the Graph token to the file host.
-    const response = await fetch(url, { credentials: "omit", cache: "no-store" });
+    const response = await fetch(url, { credentials: "omit", cache: "no-store", redirect });
     if (!response.ok || !response.body) throw new Error("Download failed.");
     const reader = response.body.getReader();
     const chunks = [];
@@ -127,4 +131,66 @@ export async function download(root, folders, item, limit) {
     if (bytes !== file.size) throw new Error("Incomplete download.");
     report(bytes);
     return new Blob(chunks);
+}
+
+let friends, scopes, api;
+
+export async function enterFriends(clientId, authority, redirectPath, scope, base) {
+    if (!friends) {
+        const client = new PublicClientApplication({
+            auth: { clientId, authority, redirectUri: new URL(redirectPath, document.baseURI).href },
+            cache: { cacheLocation: "sessionStorage" }
+        });
+        await client.initialize();
+        friends = client;
+        scopes = [scope];
+        api = base;
+    }
+    if (!friends.getActiveAccount()) {
+        const result = await friends.loginPopup({ scopes, prompt: "select_account" });
+        friends.setActiveAccount(result.account);
+    }
+}
+
+export async function leaveFriends() {
+    const account = friends.getActiveAccount();
+    friends.setActiveAccount(null);
+    if (account) await friends.clearCache({ account });
+}
+
+async function requestFriends(endpoint, folders, comicId) {
+    const url = new URL("friends/" + endpoint, api);
+    for (const id of folders) url.searchParams.append("folderId", id);
+    if (comicId !== undefined) url.searchParams.set("comicId", comicId);
+
+    const account = friends.getActiveAccount();
+    if (!account) throw new Error("Friends 401");
+    let token;
+    try {
+        token = await friends.acquireTokenSilent({ scopes, account });
+    } catch {
+        if (friends.getActiveAccount()?.homeAccountId === account.homeAccountId) await leaveFriends();
+        throw new Error("Friends 401");
+    }
+    const response = await fetch(url, {
+        headers: { Authorization: "Bearer " + token.accessToken },
+        redirect: "error", credentials: "omit", cache: "no-store"
+    });
+    if (!response.ok) {
+        if (response.status === 401 && friends.getActiveAccount()?.homeAccountId === account.homeAccountId)
+            await leaveFriends();
+        throw new Error("Friends " + response.status);
+    }
+    return response.json();
+}
+
+export function friendCatalog(folders) {
+    return requestFriends("catalog", folders);
+}
+
+export async function friendDownload(folders, item, limit) {
+    const file = await requestFriends("download", folders, item.id);
+    if (!Number.isSafeInteger(file.size) || file.size <= 0 || file.size !== item.size)
+        throw new Error("Unexpected download size.");
+    return streamFile(file.downloadUrl, file, limit, "error");
 }

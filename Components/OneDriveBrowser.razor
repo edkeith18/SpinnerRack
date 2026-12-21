@@ -3,7 +3,7 @@
 @inject OneDriveService Drive
 @inject IJSRuntime JS
 
-<main class="drive-browser" hidden="@(Busy || Reading)" aria-label="OneDrive browser">
+<main class="drive-browser" hidden="@(Busy || Reading)" aria-label="@Heading">
     <div class="drive-banner"><span>SpinnerRack</span></div>
     <div class="drive-body">
         <div class="drive-heading">
@@ -11,7 +11,11 @@
                 <svg viewBox="0 0 24 24"><path d="M21 12H3m8-8-8 8 8 8"/></svg>
             </button>
             <DriveCloud />
-            <h1>Browse OneDrive</h1>
+            <h1>@Heading</h1>
+            @if (Friends)
+            {
+                <button class="sign-out" @onclick="SignOut">Sign out</button>
+            }
         </div>
         <nav class="crumbs" aria-label="Folder path" @ref="crumbs">
             @for (int i = 0; i < path.Count; i++)
@@ -42,7 +46,7 @@
             }
             else if (Current.Failed)
             {
-                <p role="alert">Couldn’t load this folder. <button @onclick="Load">Try again</button></p>
+                <p role="alert">@Current.Error <button @onclick="Load">Try again</button></p>
             }
             else
             {
@@ -77,6 +81,21 @@
 </main>
 
 @code {
+    [Parameter] public CollectionSource Source { get; set; }
+    bool Friends => Source == CollectionSource.Friends;
+    string Heading => Friends ? "Ed's Collection" : "Your OneDrive";
+
+    async Task SignOut()
+    {
+        try { await Drive.LeaveFriendsAsync(); }
+        catch (JSException)
+        {
+            await MessageChanged.InvokeAsync("Couldn’t finish signing out. Close this tab to end your session.");
+            return;
+        }
+        await JS.InvokeVoidAsync("history.go", -path.Count);
+    }
+
     [Parameter] public EventCallback<OneDriveItem> Open { get; set; }
     [Parameter] public EventCallback Exit { get; set; }
     [Parameter] public EventCallback CloseBook { get; set; }
@@ -87,25 +106,27 @@
 
     Task ClearError() => Message.Length == 0 ? Task.CompletedTask : MessageChanged.InvokeAsync("");
 
-    sealed class Folder(string name)
+    sealed class Folder(string name, string id = "")
     {
         public string Name => name;
+        public string Id => id;
         public string Filter = "";
         public double Scroll;
         public List<OneDriveItem> Items = [];
+        public string Error = "";
         public bool Loading = true, Failed;
     }
 
     readonly List<Folder> path = [];
     Folder Current => path[^1];
-    public string[] PathNames => path.Skip(1).Select(folder => folder.Name).ToArray();
+    public string[] PathSegments => path.Skip(1).Select(folder => Friends ? folder.Id : folder.Name).ToArray();
     ElementReference list, crumbs;
     DotNetObjectReference<OneDriveBrowser>? reference;
     bool restore, bookEntry;
 
     protected override async Task OnInitializedAsync()
     {
-        path.Add(new(Drive.RootName));
+        path.Add(new(Friends ? "Comic Books" : Drive.RootName));
         reference = DotNetObjectReference.Create(this);
         await JS.InvokeVoidAsync("rack.driveStart", reference);
         await Load();
@@ -131,8 +152,12 @@
         await ClearError();
         folder.Loading = true;
         folder.Failed = false;
-        try { folder.Items = await Drive.GetContentsAsync(PathNames); }
-        catch (JSException) { folder.Failed = true; }
+        try { folder.Items = await Drive.GetContentsAsync(Source, PathSegments); }
+        catch (JSException ex)
+        {
+            folder.Failed = true;
+            folder.Error = OneDriveService.FriendlyError(ex);
+        }
         finally { folder.Loading = false; restore = true; }
     }
 
@@ -154,7 +179,7 @@
             restore = true;
             return;
         }
-        path.Add(new(item.Name));
+        path.Add(new(item.Name, item.Id));
         await JS.InvokeVoidAsync("rack.drivePush", path.Count);
         await Load();
     }

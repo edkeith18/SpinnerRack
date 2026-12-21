@@ -8,15 +8,20 @@
     </div>
     <label class="drop">
         <b><span>Open comic</span></b>
-        <span>or drop a CBZ or CBR here</span>
-        <InputFile @key="attempt" OnChange="Choose" accept=".cbz,.cbr" disabled="@Busy" aria-label="Open comic" />
+        <InputFile @key="attempt" OnChange="Choose" accept=".cbz,.cbr" disabled="@(Busy || signingIn)" aria-label="Open comic" />
     </label>
+    <div class="drop-zone @(dragging ? "dragging" : "")">
+        Drop a CBZ or CBR here.
+        <InputFile @key="attempt" OnChange="Choose" accept=".cbz,.cbr" disabled="@(Busy || signingIn)"
+                   tabindex="-1" aria-label="Drop comic" @ondragenter="() => dragging = true"
+                   @ondragleave="() => dragging = false" @ondrop="() => dragging = false" />
+    </div>
     @if (!Busy)
     {
         <button class="drive-launch" disabled="@(!ready || signingIn)" @onclick="BrowseOrSignIn">
             @if (!string.IsNullOrEmpty(username))
             {
-                <DriveCloud /> <span>Browse OneDrive</span>
+                <DriveCloud /> <span>Browse your OneDrive</span>
             }
             else
             {
@@ -24,12 +29,18 @@
                     <path fill="#f35325" d="M0 0h10v10H0z"/><path fill="#81bc06" d="M11 0h10v10H11z"/>
                     <path fill="#05a6f0" d="M0 11h10v10H0z"/><path fill="#ffba08" d="M11 11h10v10H11z"/>
                 </svg>
-                <span>@(signingIn ? "Signing in…" : "Sign in with Microsoft")</span>
+                <span>Browse your OneDrive</span>
             }
         </button>
+        @if (FriendsEntry)
+        {
+            <button class="drive-launch" disabled="@signingIn" @onclick="EnterFriends">
+                <DriveCloud /> <span>Browse Ed's Collection</span>
+            </button>
+        }
     }
     <footer>
-        <div role="status">@(authError ?? (Message == "" ? "Your comics stay on this device." : Message))</div>
+        <div role="status">@(authError ?? (signingIn ? "Signing in…" : Message))</div>
         <small>Build @BuildInfo.PacificTime</small>
     </footer>
     @if (Busy)
@@ -43,9 +54,12 @@
     [Parameter] public string Filename { get; set; } = "";
     [Parameter] public int Processed { get; set; }
     [Parameter] public int Total { get; set; }
+    bool dragging;
     int attempt;
     async Task Choose(InputFileChangeEventArgs e)
     {
+        dragging = false;
+        authError = null;
         await Open.InvokeAsync(e);
         attempt++;
     }
@@ -53,7 +67,8 @@
     [Parameter] public string Message { get; set; } = "";
     [Parameter] public bool Busy { get; set; }
 
-    [Parameter] public EventCallback Browse { get; set; }
+    [Parameter] public bool FriendsEntry { get; set; }
+    [Parameter] public EventCallback<CollectionSource> Browse { get; set; }
     private string? username;
     private string? authError;
     private bool ready;
@@ -61,6 +76,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (Busy) return;
         try
         {
             username = await OneDrive.GetUsernameAsync();
@@ -72,18 +88,30 @@
         }
     }
 
+    private async Task EnterFriends()
+    {
+        signingIn = true;
+        authError = null;
+        try
+        {
+            await OneDrive.EnterFriendsAsync();
+            await Browse.InvokeAsync(CollectionSource.Friends);
+        }
+        catch (JSException)
+        {
+            authError = "Couldn’t sign in. Allow pop-ups and try again with your invited email.";
+        }
+        finally { signingIn = false; }
+    }
+
     private async Task BrowseOrSignIn()
     {
         try
         {
-            if (!string.IsNullOrEmpty(username))
-            {
-                await Browse.InvokeAsync();
-                return;
-            }
             signingIn = true;
             authError = null;
-            username = await OneDrive.SignInAsync();
+            username ??= await OneDrive.SignInAsync();
+            if (!string.IsNullOrEmpty(username)) await Browse.InvokeAsync(CollectionSource.OneDrive);
         }
         catch (Exception ex) when (ex is JSException or InvalidOperationException)
         {
