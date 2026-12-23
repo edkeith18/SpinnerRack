@@ -76,8 +76,10 @@ button:disabled { opacity:.35 }
 }
 
 #reader,#viewport { position:fixed; inset:0; background:#101113 }
-#viewport { overflow:auto; overscroll-behavior:contain; touch-action:pan-y pinch-zoom; text-align:center }
-#viewport img { display:block; width:100%; height:100%; object-fit:contain }
+#viewport { overflow:auto; overscroll-behavior:contain; touch-action:none; -webkit-user-select:none; -webkit-touch-callout:none; text-align:center }
+#viewport img { display:block; width:100%; height:100%; object-fit:contain; transform-origin:0 0 }
+#viewport.wide { touch-action:pan-y }
+#viewport.zoomed { overflow:clip; touch-action:none }
 #viewport.wide img { height:auto }
 
 #reader dialog {
@@ -94,7 +96,6 @@ button:disabled { opacity:.35 }
     flex:1 0 7em; padding:0 2px; min-height:min(44px, 10dvh);
     background:#38393e; color:white; font-weight:600
 }
-.book-actions button:last-child { background:#ffca31; color:#221e1a }
 .book-actions button:hover { filter:brightness(1.15) }
 .book-actions button:focus-visible { outline:2px solid white; outline-offset:2px }
 #book-position { font-variant-numeric:tabular-nums; color:#ddd }

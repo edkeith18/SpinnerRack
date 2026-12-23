@@ -15,8 +15,7 @@
     <dialog aria-labelledby="book-name" aria-describedby="book-position">
         <strong id="book-name" title="@Title">@Title</strong>
         <div class="book-actions">
-            <button @onclick="Close">Close book</button>
-            <button autofocus onclick="this.closest('dialog').close()">Keep reading</button>
+            <button @onclick="Close">Close Book</button>
         </div>
         <span id="book-position">Page @number of @Pages.Count</span>
     </dialog>
