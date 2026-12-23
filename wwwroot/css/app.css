@@ -83,26 +83,142 @@ button:disabled { opacity:.35 }
 #viewport.wide { touch-action:pan-y }
 #viewport.zoomed { overflow:clip; touch-action:none }
 
+/* Midnight Express ticket drawer */
 #reader dialog {
-    width:max-content; max-width:min(32rem, 90vw); max-height:90dvh; margin:auto;
-    padding:1rem; text-align:center;
-    background:#1c1d20; color:#fff4d6; border:1px solid #ffca31;
-    border-radius:10px; font-size:clamp(15px, 3.3vw, 16px);
-    overscroll-behavior:contain
+    --brass:#e9b660; --night:#101824;
+    --unit:min(28vw, 13dvh, 122px);
+    --stock:linear-gradient(110deg,#ddba82,#ffedc8 28%,#ebce98 70%,#ffebc6);
+    position:fixed; inset:auto 0 0; margin:0; padding:0 0 env(safe-area-inset-bottom);
+    width:100%; max-width:none; max-height:100dvh; overflow:hidden;
+    background:radial-gradient(ellipse at top,#1b2838,transparent 77%),var(--night);
+    color:#ffe7bb; border:none; border-top:1px solid var(--brass);
+    box-shadow:0 -3px 14px #0005; font-family:Georgia,serif; overscroll-behavior:contain
 }
-#reader dialog::backdrop { background:#0009 }
-#book-name { display:block; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.35 }
-.book-actions { display:flex; flex-wrap:wrap; gap:min(8px, 1dvh); margin:min(16px, 2dvh) 0 }
-.book-actions button {
-    flex:1 0 7em; padding:0 2px; min-height:min(44px, 10dvh);
-    background:#38393e; color:white; font-weight:600
+#reader dialog::backdrop { background:#050b1512 }
+#reader dialog button { font:inherit; color:inherit; background:transparent; padding:0 }
+#reader dialog button:focus-visible,.ticket-reel:focus-visible { outline:2px solid ivory; outline-offset:-3px }
+#reader dialog header,#reader dialog footer {
+    display:flex; align-items:center; gap:10px;
+    padding:0 max(10px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))
 }
-.book-actions button:hover { filter:brightness(1.15) }
-.book-actions button:focus-visible { outline:2px solid white; outline-offset:2px }
-#book-position { font-variant-numeric:tabular-nums; color:#ddd }
-@media (max-height:480px) {
-    #reader dialog { font-size:15px; padding:.75rem 1rem }
-    .book-actions { margin:.625rem 0 }
+#reader dialog header {
+    flex-direction:column; gap:0; align-items:stretch; justify-content:center;
+    min-height:44px; font-style:italic; font-size:clamp(15px,2dvh,20px)
+}
+#book-name { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+#book-position { display:flex; align-items:center; gap:10px; font-size:.87em; font-variant-numeric:tabular-nums }
+#book-position::after { content:""; flex:1; height:1px; background:var(--brass); box-shadow:0 1px #72400e }
+.ticket-reel {
+    display:flex; padding:10px 0 13px; overflow-x:auto; overscroll-behavior:contain;
+    scrollbar-width:none; touch-action:pan-x; -webkit-user-select:none; user-select:none;
+    -webkit-touch-callout:none; cursor:grab
+}
+.ticket-reel::-webkit-scrollbar { display:none }
+.ticket-reel:active { cursor:grabbing }
+.ticket-reel::before,.ticket-reel::after { content:""; flex:0 0 calc((100% - var(--unit))/2) }
+.ticket-reel > div { display:flex; flex:0 0 var(--unit); height:calc(var(--unit)*1.27) }
+.ticket-reel > .double { flex-basis:calc(var(--unit)*2) }
+#reader .ticket-reel button,.ticket-reel > div:empty {
+    position:relative; background:var(--stock); border-radius:6px;
+    box-shadow:inset 0 0 0 2px #ac8345,inset 0 0 0 4px #fbe5ba,inset 0 0 0 5px #755022
+}
+#reader .ticket-reel button {
+    flex:1; min-width:0; display:grid; place-items:center;
+    padding:7px 8px 15px; cursor:inherit
+}
+.ticket-reel canvas { position:absolute; inset:7px 8px 15px; width:calc(100% - 16px); height:calc(100% - 22px); object-fit:contain; pointer-events:none }
+.ticket-reel button::after,.ticket-reel > div:empty::after {
+    content:""; position:absolute; z-index:2; left:-8px; top:0; bottom:0; width:16px;
+    background:radial-gradient(circle at top,var(--night) 7px,transparent 7.6px),
+        radial-gradient(circle at bottom,var(--night) 7px,transparent 7.6px),
+        radial-gradient(circle,var(--night) 1.35px,transparent 1.7px) center/5px 6px repeat-y;
+    pointer-events:none
+}
+.ticket-reel button span {
+    position:absolute; z-index:1; bottom:-4px; left:50%; transform:translateX(-50%);
+    padding:0 .45em; min-width:2.4em; color:#231608; background:var(--stock);
+    border:3px double #84591e; border-radius:5px; white-space:nowrap;
+    font:bold clamp(12px,1.8dvh,17px)/1.03 Georgia,serif
+}
+#reader .ticket-reel button[aria-current] {
+    box-shadow:inset 0 0 0 2px #fff5ce,inset 0 0 0 5px #f59c19,0 0 5px 2px #ffa010,0 0 13px 3px #ff950daa
+}
+.ticket-reel button[aria-current] span { background:linear-gradient(#ffe993,#ffb52c); border-color:#a95807; box-shadow:0 0 7px #ffab19 }
+/* The full 44px surface accepts input. Only the housing stretches. */
+.brass-gauge {
+    --rim:17px;
+    --metal:linear-gradient(#fff2bb,#e6aa41 12%,#ffe29b 28%,#b4721e 62%,#79430c 87%,#f3bd58);
+    margin:-5px max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));
+    height:44px; display:flex; align-items:center; touch-action:none; cursor:ew-resize;
+    user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent
+}
+.brass-gauge:focus-visible { outline:2px solid ivory; outline-offset:-1px; border-radius:24px }
+.gauge-case {
+    flex:1; height:clamp(12.5px,1.9dvh,17px); position:relative; pointer-events:none;
+    border-radius:24px; background:var(--metal);
+    box-shadow:0 2px 4px #000b,0 0 0 1px #522900,inset 0 0 0 1px #ffdf87,
+        inset 0 -2px 1px #784209
+}
+.gauge-case::before,.gauge-case::after {
+    content:""; position:absolute; top:50%; left:4px; width:6px; height:6px;
+    transform:translateY(-50%) rotate(18deg); border:1px solid #542902; border-radius:50%;
+    background:linear-gradient(transparent 38%,#371b00 40% 55%,#ffdf88 60%,transparent 70%),var(--metal);
+    box-shadow:0 1px 1px #371700,0 -1px 1px #fff4b8
+}
+.gauge-case::after { left:auto; right:4px; transform:translateY(-50%) rotate(-23deg) }
+.gauge-channel {
+    position:absolute; inset:32% var(--rim) 19%; border-radius:8px;
+    background:linear-gradient(#06090d,#131923);
+    box-shadow:inset 0 1px 2px #000,0 -1px #724416,0 1px #ffda88
+}
+.gauge-channel::before {
+    content:""; position:absolute; inset:calc(-65% + 1px) 4px 100%;
+    background:repeating-linear-gradient(90deg,#432403 0 1px,transparent 1px 20px),
+        repeating-linear-gradient(90deg,#72410c 0 1px,transparent 1px 5px) top / 100% 55% no-repeat
+}
+/* The index line stays on the channel coordinate regardless of frame width. */
+.gauge-thumb {
+    --rivet:radial-gradient(circle at 40% 35%,#fff2ad,#d89635 32%,#522904 52%,transparent 65%);
+    position:absolute; top:-1px; bottom:-1px; left:var(--rim); width:32px;
+    transform:translateX(calc(var(--travel,0px) - 50%));
+    background:linear-gradient(#f7da94,#f7da94) center/1px 100% no-repeat,
+        linear-gradient(115deg,#ffffff30,transparent 48%,#fff2c417),
+        linear-gradient(90deg,#61360e,#ffdc86,#895118) left/3px 100% no-repeat,
+        linear-gradient(90deg,#895118,#ffdc86,#61360e) right/3px 100% no-repeat;
+    box-shadow:inset 0 0 4px #271305,0 1px 3px #0009
+}
+.gauge-thumb::before,.gauge-thumb::after {
+    content:""; position:absolute; left:-2px; right:-2px; height:9px; bottom:100%;
+    border-radius:2px; background:var(--rivet) 3px center/6px 6px no-repeat,
+        var(--rivet) right 3px center/6px 6px no-repeat,var(--metal);
+    box-shadow:inset 0 1px #ffdf95,inset 0 -1px #6e400d,0 0 0 1px #512a09,0 2px 4px #000a
+}
+.gauge-thumb::after { top:100%; bottom:auto }
+#reader dialog footer { justify-content:center; padding-block:0 4px }
+#reader dialog footer button {
+    position:relative; min-width:145px; min-height:44px; font-weight:bold;
+    background:linear-gradient(#30291f,#161a21) center/100% 80% no-repeat;
+    text-shadow:0 1px 2px black
+}
+#reader dialog footer button::before {
+    content:""; position:absolute; inset:4px 0; border-radius:25px; border:3px double var(--brass);
+    background:radial-gradient(circle at 8% 50%,var(--brass) 1px,transparent 2px),
+               radial-gradient(circle at 92% 50%,var(--brass) 1px,transparent 2px);
+    box-shadow:0 0 8px #e79c3638
+}
+#reader dialog footer::before,#reader dialog footer::after {
+    content:""; width:min(16vw,108px); height:11px;
+    background:linear-gradient(var(--brass),var(--brass)) right top/100% 1px,
+               linear-gradient(var(--brass),var(--brass)) right center/75% 1px,
+               linear-gradient(var(--brass),var(--brass)) right bottom/50% 1px;
+    background-repeat:no-repeat
+}
+#reader dialog footer::after { transform:scaleX(-1) }
+@media (max-height:540px) {
+    #reader dialog { --unit:clamp(56px,17dvh,82px) }
+    #reader dialog header { min-height:44px; font-size:13px }
+    #reader dialog footer { padding-block:0 }
+    .ticket-reel { padding-block:6px 8px }
 }
 
 /* Keep the same artwork under both the welcome screen and the station clock. */

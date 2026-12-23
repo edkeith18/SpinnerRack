@@ -129,7 +129,6 @@ window.rack = {
         try { return localStorage.getItem(key) } catch { return null }
     },
     set(key, value) {
-        document.querySelector('#viewport').scrollTop = 0
         document.activeElement?.blur()
         try { localStorage.setItem(key, value) } catch {}
     },
@@ -150,13 +149,13 @@ window.rack = {
         this.readerController = new AbortController()
         const options = {signal: this.readerController.signal}
         const sources = urls.map(url => ({url, ...pageSizes.get(url)}))
-        const gestures = readerGestures(view, dialog, options, key => book.navigate(key))
+        const gestures = readerGestures(view, dialog, options, key => book.navigate(key), () => book.open())
         const book = mountReader(view, sources, key, debug, options.signal, gestures.reset)
         document.addEventListener('keydown', e => {
             if (document.querySelector(".opening") || dialog.open || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input')) return
             if (e.key === 'Tab') {
                 e.preventDefault()
-                dialog.showModal()
+                book.open()
             }
             if (e.key === 'f') rack.full()
             if (['ArrowLeft','ArrowRight','Home','End','p','w'].includes(e.key)) {
@@ -164,20 +163,11 @@ window.rack = {
                 gestures.send(e.key)
             }
         }, options)
-        dialog.addEventListener('click', e => {
-            if (e.target !== dialog) return
-            const rect = dialog.getBoundingClientRect()
-            if (e.clientX < rect.left || e.clientX > rect.right ||
-                e.clientY < rect.top || e.clientY > rect.bottom) {
-                e.stopPropagation()
-                dialog.close()
-            }
-        }, options)
         return book.ready
     }
 }
 
-function readerGestures(view, dialog, options, navigate) {
+function readerGestures(view, dialog, options, navigate, open) {
     let zoom = 1, x = 0, y = 0
     let gesture, pending
     const clamp = (value, low, high) => Math.max(low, Math.min(value, high))
@@ -264,9 +254,9 @@ function readerGestures(view, dialog, options, navigate) {
 
     function activate(p) {
         if (dialog.open) return
-        const column = Math.floor(3 * p.x / view.clientWidth)
-        const row = Math.floor(3 * p.y / view.clientHeight)
-        if (column === 1 && row === 1) dialog.showModal()
+        const {left, width} = view.getBoundingClientRect()
+        const column = Math.floor(3 * (p.x - left) / width)
+        if (column === 1) open()
         else if (zoom === 1 && (column === 0 || column === 2))
             send(column === 0 ? 'ArrowLeft' : 'ArrowRight')
     }

@@ -4,11 +4,19 @@
 <main id="reader">
     <section id="viewport"></section>
     <dialog aria-labelledby="book-name" aria-describedby="book-position">
-        <strong id="book-name" title="@Title">@Title</strong>
-        <div class="book-actions">
-            <button @onclick="Close">Close Book</button>
+        <header>
+            <strong id="book-name" title="@Title">@Title</strong>
+            <span id="book-position"></span>
+        </header>
+        <div class="ticket-reel" role="group" aria-label="Choose a page" tabindex="0" autofocus></div>
+        <div class="brass-gauge" role="slider" tabindex="0" aria-label="Browse comic pages"
+             aria-valuemin="1" aria-valuemax="1" aria-valuenow="1">
+            <div class="gauge-case" aria-hidden="true">
+                <div class="gauge-channel"></div>
+                <div class="gauge-thumb"></div>
+            </div>
         </div>
-        <span id="book-position"></span>
+        <footer><button @onclick="Close">Close Book</button></footer>
     </dialog>
 </main>
 

@@ -68,11 +68,17 @@ function pagination(pages, classify) {
 // Resizing never changes the bookmark. Only an explicit turn to a new
 // group chooses its first page, even when moving backwards or using End.
 function navigationTarget(key, current, anchor, count) {
+    if (Number.isInteger(key) && key >= 0 && key < count) return key
     if (key === 'ArrowRight' && current.last + 1 < count) return current.last + 1
     if (key === 'ArrowLeft' && current.first > 0) return current.first - 1
     if (key === 'Home') return 0
     if (key === 'End') return count - 1
     return anchor
+}
+
+// A direct ticket selection remembers the exact page within a landscape pair.
+function readingAnchor(key, target, group) {
+    return Number.isInteger(key) ? target : group.first
 }
 
 function regions(pages, {first, last}) {
@@ -96,4 +102,4 @@ function readingPosition(saved, sources, count) {
 }
 
 if (typeof module !== 'undefined')
-    module.exports = {logicalPages, isLandscape, pagination, navigationTarget, regions, pageLabel, readingPosition}
+    module.exports = {logicalPages, isLandscape, pagination, navigationTarget, readingAnchor, regions, pageLabel, readingPosition}
