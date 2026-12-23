@@ -16,3 +16,6 @@ appsettings.*.local.json
 publish/
 TestResults/
 node_modules/
+
+# macOS Finder metadata
+.DS_Store

@@ -50,6 +50,8 @@ function createStationClock(svg, total) {
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 
+const pageSizes = new Map()
+
 window.rack = {
     // Keep opaque depths in browser history, never filenames or download URLs.
     driveStart(component) {
@@ -88,7 +90,8 @@ window.rack = {
         if (!image.naturalWidth || !Number(getComputedStyle(cover.closest(".station")).opacity)) return
 
         const start = cover.getBoundingClientRect()
-        const target = image.getBoundingClientRect()
+        const target = image.closest('.reading-sheet')?.getBoundingClientRect()
+        if (!target) return
         if (start.height) {
             const scale = Math.min(target.width / image.naturalWidth, target.height / image.naturalHeight)
             const zoom = scale * image.naturalHeight / start.height
@@ -99,14 +102,29 @@ window.rack = {
         await welcome.animate([{ opacity: 1, offset: .55 }, { opacity: 0 }],
             { duration: 360, fill: 'forwards' }).finished.catch(() => {})
     },
-    image(bytes, isCover) {
+    async image(bytes, isCover) {
         const url = URL.createObjectURL(new Blob([bytes], {type: 'image/jpeg'}))
         if (isCover) {
             for (const img of document.querySelectorAll('.cover-reveal img')) img.src = url
         }
+        let size = jpegSize(bytes)
+        if (!size) {
+            const img = new Image()
+            img.src = url
+            await img.decode().catch(() => {})
+            size = {width:img.naturalWidth || 1, height:img.naturalHeight || 1}
+            img.removeAttribute('src')
+        }
+        pageSizes.set(url, size)
         return url
     },
-    release: urls => urls.forEach(url => URL.revokeObjectURL(url)),
+    release(urls) {
+        this.stop()
+        for (const url of urls) {
+            pageSizes.delete(url)
+            URL.revokeObjectURL(url)
+        }
+    },
     get(key) {
         try { return localStorage.getItem(key) } catch { return null }
     },
@@ -125,13 +143,15 @@ window.rack = {
         this.readerController?.abort()
         this.readerController = null
     },
-    start(reader) {
+    start(urls, key, debug) {
         this.stop()
         const dialog = document.querySelector('#reader dialog')
         const view = document.querySelector('#viewport')
         this.readerController = new AbortController()
         const options = {signal: this.readerController.signal}
-        const send = key => reader.invokeMethodAsync('Key', key)
+        const sources = urls.map(url => ({url, ...pageSizes.get(url)}))
+        const gestures = readerGestures(view, dialog, options, key => book.navigate(key))
+        const book = mountReader(view, sources, key, debug, options.signal, gestures.reset)
         document.addEventListener('keydown', e => {
             if (document.querySelector(".opening") || dialog.open || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input')) return
             if (e.key === 'Tab') {
@@ -141,44 +161,170 @@ window.rack = {
             if (e.key === 'f') rack.full()
             if (['ArrowLeft','ArrowRight','Home','End','p','w'].includes(e.key)) {
                 if (e.cancelable) e.preventDefault()
-                send(e.key)
+                gestures.send(e.key)
             }
         }, options)
-        // Use the entire viewport, including the margins around the artwork.
-        const activate = (x, y) => {
-            if (dialog.open) return
-            const bounds = view.getBoundingClientRect()
-            const column = Math.floor(3 * (x - bounds.left) / bounds.width)
-            const row = Math.floor(3 * (y - bounds.top) / bounds.height)
-            if (column === 0) send('ArrowLeft')
-            else if (column === 2) send('ArrowRight')
-            else if (column === 1 && row === 1) dialog.showModal()
-        }
-        view.addEventListener('click', e => {
-            if (e.button === 0) activate(e.clientX, e.clientY)
-        }, options)
-
-        let touch
-        view.addEventListener('touchstart', e => {
-            touch = e.touches.length === 1 ? e.touches[0] : null
-        }, options)
-        view.addEventListener('touchcancel', () => { touch = null }, options)
-        view.addEventListener('touchend', e => {
-            const start = touch
-            touch = null
-            if (dialog.open || !start || e.touches.length || window.visualViewport?.scale > 1) return
-            const end = e.changedTouches[0]
-            const dx = end.clientX - start.clientX
-            const dy = end.clientY - start.clientY
-            if (Math.abs(dx) > Math.max(55, Math.abs(dy) * 1.6)) {
-                // Scrolling gestures are already non-cancelable and produce no click.
-                if (e.cancelable) e.preventDefault()
-                send(dx < 0 ? 'ArrowRight' : 'ArrowLeft')
-            } else if (e.cancelable && Math.hypot(dx, dy) < 10) {
-                // Handle the tap immediately and suppress the compatibility click.
-                e.preventDefault()
-                activate(end.clientX, end.clientY)
+        dialog.addEventListener('click', e => {
+            if (e.target !== dialog) return
+            const rect = dialog.getBoundingClientRect()
+            if (e.clientX < rect.left || e.clientX > rect.right ||
+                e.clientY < rect.top || e.clientY > rect.bottom) {
+                e.stopPropagation()
+                dialog.close()
             }
-        }, {...options, passive: false})
+        }, options)
+        return book.ready
     }
+}
+
+function readerGestures(view, dialog, options, navigate) {
+    let zoom = 1, x = 0, y = 0
+    let gesture, pending
+    const clamp = (value, low, high) => Math.max(low, Math.min(value, high))
+    const point = touch => ({x: touch.clientX, y: touch.clientY})
+    const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
+    const midpoint = (a, b) => ({x: (a.x + b.x) / 2, y: (a.y + b.y) / 2})
+
+    function clearTap() {
+        clearTimeout(pending?.timer)
+        pending = null
+    }
+
+    function cancel() {
+        clearTap()
+        gesture = null
+    }
+
+    function reset() {
+        cancel()
+        zoom = 1
+        x = y = 0
+        view.classList.remove('zoomed')
+        view.firstElementChild?.style.removeProperty('transform')
+    }
+
+    function send(key) {
+        reset()
+        navigate(key)
+    }
+
+    dialog.addEventListener('close', cancel, options)
+    options.signal.addEventListener('abort', reset, {once:true})
+    window.addEventListener('blur', cancel, options)
+    view.addEventListener('touchcancel', cancel, options)
+
+    // Cache the untransformed sheet origin once per gesture, including
+    // letterboxing and any scroll offset in fit-width mode.
+    function measure() {
+        const image = view.firstElementChild
+        if (!image) return null
+        const rect = image.getBoundingClientRect()
+        return {image, width:view.clientWidth, height:view.clientHeight,
+            artWidth:rect.width / zoom, artHeight:rect.height / zoom,
+            originX:rect.left - x, originY:rect.top - y + view.scrollTop}
+    }
+
+    function begin(touches) {
+        const a = point(touches[0])
+        const b = touches.length > 1 ? point(touches[1]) : null
+        return {start: b ? midpoint(a, b) : a, span: b ? Math.max(1, distance(a, b)) : 0,
+            time: performance.now(), zoom, x, y: y - view.scrollTop, layout: measure()}
+    }
+
+    function bound(offset, art, viewport, scale) {
+        const remaining = viewport - art * scale
+        return remaining >= 0 ? remaining / 2 : clamp(offset, remaining, 0)
+    }
+
+    function transform(base, focus, scale) {
+        if (!base.layout) return
+        const {image, width, height, originX, originY, artWidth, artHeight} = base.layout
+        const ratio = scale / base.zoom
+        const left = focus.x - (base.start.x - originX - base.x) * ratio
+        const top = focus.y - (base.start.y - originY - base.y) * ratio
+        if (scale === 1) {
+            if (zoom !== 1) {
+                view.classList.remove('zoomed')
+                image.style.removeProperty('transform')
+                view.scrollTop = clamp(-top, 0, Math.max(0, artHeight - height))
+            }
+            zoom = 1
+            x = y = 0
+            return
+        }
+        if (zoom === 1) {
+            view.scrollTop = 0
+            view.classList.add('zoomed')
+        }
+        zoom = scale
+        x = bound(left, artWidth, width, zoom) - originX
+        y = bound(top, artHeight, height, zoom) - originY
+        image.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + zoom + ')'
+    }
+
+    function activate(p) {
+        if (dialog.open) return
+        const column = Math.floor(3 * p.x / view.clientWidth)
+        const row = Math.floor(3 * p.y / view.clientHeight)
+        if (column === 1 && row === 1) dialog.showModal()
+        else if (zoom === 1 && (column === 0 || column === 2))
+            send(column === 0 ? 'ArrowLeft' : 'ArrowRight')
+    }
+
+    view.addEventListener('click', e => {
+        if (e.button === 0 && !e.sourceCapabilities?.firesTouchEvents) activate(point(e))
+    }, options)
+
+    const active = {...options, passive:false}
+    view.addEventListener('touchstart', e => {
+        if (dialog.open) return
+        if (e.touches.length > 1 || zoom > 1 || !view.classList.contains('wide')) {
+            if (e.cancelable) e.preventDefault()
+        }
+        if (e.touches.length > 1) clearTap()
+        gesture = begin(e.touches)
+        if (pending) {
+            gesture.second = distance(pending, gesture.start) <= 36
+            clearTap()
+        }
+    }, active)
+
+    view.addEventListener('touchmove', e => {
+        const g = gesture
+        if (!g || dialog.open) return
+        const a = point(e.touches[0])
+        if (distance(a, g.start) >= 10) g.drag = true
+        if (!g.span && zoom === 1) return
+        if (e.cancelable) e.preventDefault()
+        if (g.span && e.touches.length >= 2) {
+            const b = point(e.touches[1])
+            transform(g, midpoint(a, b), clamp(g.zoom * distance(a, b) / g.span, 1, 5))
+        } else if (g.drag || g.continuation) transform(g, a, g.zoom)
+    }, active)
+
+    view.addEventListener('touchend', e => {
+        if (e.cancelable) e.preventDefault()
+        const g = gesture
+        gesture = null
+        if (!g || dialog.open) return
+        // Rebase on the remaining fingers without starting a new tap or swipe.
+        if (e.touches.length) {
+            gesture = begin(e.touches)
+            gesture.continuation = true
+            return
+        }
+        if (g.span || g.continuation || window.visualViewport?.scale > 1) return
+        const end = point(e.changedTouches[0])
+        const dx = end.x - g.start.x, dy = end.y - g.start.y
+        if (zoom === 1 && Math.abs(dx) > Math.max(55, Math.abs(dy) * 1.6)) {
+            send(dx < 0 ? 'ArrowRight' : 'ArrowLeft')
+        } else if (!g.drag && distance(end, g.start) < 10 && performance.now() - g.time < 450) {
+            if (g.second) transform(g, g.start, zoom === 1 ? 2 : 1)
+            else pending = {...end, timer: setTimeout(() => {
+                pending = null
+                activate(end)
+            }, 250)}
+        }
+    }, active)
+    return {send, reset}
 }

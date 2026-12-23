@@ -14,7 +14,7 @@
 }
 @if (pages.Count > 0)
 {
-    <ComicReader Pages="pages" Title="@title" StorageKey="@key" Close="CloseReader" />
+    <ComicReader Pages="pages" Title="@title" StorageKey="@key" Close="CloseReader" Ready="RevealReader" />
 }
 @if (busy || (!browsing && pages.Count == 0))
 {
@@ -35,7 +35,7 @@
     void Browse(CollectionSource selected) { source = selected; message = ""; browsing = true; }
     void ExitDrive() { message = ""; browsing = false; }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    async Task RevealReader()
     {
         if (!busy || pages.Count == 0) return;
         try { await JS.InvokeVoidAsync("rack.revealReader"); }
