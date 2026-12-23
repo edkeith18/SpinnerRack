@@ -27,9 +27,6 @@ public class ComicArchiveService(IJSRuntime js)
 
         archive.Position = 0;
         // The entry list uses the ZIP directory or seekable RAR headers, without opening page streams.
-#if DEBUG
-        var timer = Stopwatch.StartNew();
-#endif
         using var book = ArchiveFactory.OpenArchive(archive);
         var slice = Stopwatch.StartNew();
         int entries = 0;
@@ -50,9 +47,6 @@ public class ComicArchiveService(IJSRuntime js)
         }
         int totalPages = entriesToRead.Count;
         if (totalPages == 0) throw new InvalidDataException("No JPEG pages found.");
-#if DEBUG
-        Console.WriteLine($"Archive metadata: {timer.Elapsed.TotalMilliseconds:F2} ms, {totalPages} pages, solid={book.IsSolid}");
-#endif
         // Seekable entries can be read cover-first. Solid archives must stay sequential.
         var order = Enumerable.Range(0, totalPages)
             .OrderBy(i => NaturalKey(entriesToRead[i].Key!.Replace('\\', '/')), StringComparer.OrdinalIgnoreCase)

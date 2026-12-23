@@ -2,6 +2,8 @@
 
 A standalone .NET 10 Blazor WebAssembly reader for JPEG comics in ZIP (.cbz) and RAR (.cbr) archives. SharpCompress runs in the browser. Local reading requires no account. Optional Microsoft sign-in enables read-only OneDrive access.
 
+The [public entry](https://edkeith18.github.io/SpinnerRack/) supports local files and personal OneDrive. The [friends entry](https://edkeith18.github.io/SpinnerRack/friends/) also offers **Browse Ed's Collection**. Only this third source requires SpinnerRack.API. Friend authorization is separate from personal OneDrive sign-in.
+
 ## Run locally
 
 Install the .NET 10 SDK and Node.js 24 with npm, then run these commands from the project root.
@@ -11,6 +13,8 @@ npm ci
 dotnet restore
 dotnet run
 ```
+
+For friend access, append `/friends/` to the site root. In Development, `wwwroot/appsettings.Development.json` points Friends.ApiBase to the local Functions host on port 7101. Keep all settings under wwwroot public.
 
 Open the localhost URL printed by the development server. Choose **Open comic** or drop a file on that button. Select one file at a time.
 
@@ -22,7 +26,7 @@ The browser stores the page number under a key containing the filename, byte len
 
 ## OneDrive
 
-Choose **Sign in with Microsoft**, then **Browse OneDrive**. The browser starts at the configured folder and excludes shared shortcuts. The filter searches the loaded directory locally. Closing a OneDrive comic returns to that directory.
+Choose **Browse your OneDrive** and sign in if prompted. The browser starts at the configured folder and excludes shared shortcuts. The filter searches the loaded directory locally. Closing a OneDrive comic returns to that directory.
 
 Configure OneDrive in wwwroot/appsettings.json. RootFolder is a path relative to the signed-in drive, such as Comic books or Library/Comics. The app uses delegated Files.Read and downloads selected archives into browser memory. No comics or reading preferences are written to OneDrive. The root limits navigation in the app. The underlying Microsoft permission applies to the signed-in drive.
 
@@ -32,7 +36,7 @@ Edit Scripts/oneDrive.js and Scripts/redirect.js, then run npm run build to rege
 
 ## Archive support
 
-The reader scans entries sequentially, including solid archives, then sorts JPEG paths in natural numeric order. It keeps the compressed JPEG files as temporary Blob URLs until close. The browser decodes the selected page. Loading takes longer for larger books and may briefly affect responsiveness.
+The reader sorts JPEG paths in natural numeric order. Seekable archives load the cover first. Solid archives require sequential extraction. It keeps the compressed JPEG files as temporary Blob URLs until close. The browser decodes the selected page. Loading takes longer for larger books and may briefly affect responsiveness.
 
 Use single-volume, unencrypted archives. Limits are 128 MiB per archive, 32 MiB per entry, 256 MiB of extracted data and 4,096 entries. These limits cannot guarantee sufficient memory on every device. Use trusted files. Local sample archives belong outside wwwroot and are ignored by Git.
 
