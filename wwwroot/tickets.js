@@ -33,9 +33,89 @@ function thumbnailCache(limit) {
     }
 }
 
+// Each logical page occupies one reel unit. Keep a fractional page offset
+// independent of the reading bookmark and of the current CSS pixel size.
+function browsingGauge(gauge, reel, count, signal) {
+    const channel = gauge.querySelector('.gauge-channel')
+    const options = {signal}
+    const last = count - 1
+    let position = 0, extent = 0, bounds, pointer, grab = 0
+    gauge.setAttribute('aria-valuemax', count)
+    gauge.setAttribute('aria-disabled', !last)
+    if (!last) gauge.tabIndex = -1
+
+    function paint(value) {
+        position = Math.max(0, Math.min(last, value))
+        const ratio = last ? position / last : 0
+        gauge.style.setProperty('--travel', ratio * bounds.width + 'px')
+        gauge.setAttribute('aria-valuenow', Math.round(position) + 1)
+    }
+    function seek(value) {
+        paint(value)
+        reel.scrollLeft = last ? extent * position / last : 0
+    }
+    function resize() {
+        const rect = channel.getBoundingClientRect()
+        if (bounds && (bounds.width !== rect.width || bounds.left !== rect.left)) release()
+        bounds = rect
+        extent = Math.max(0, reel.scrollWidth - reel.clientWidth)
+        seek(position)
+    }
+    function open({first, last:end}) {
+        // A final pair signals completion even with two tickets highlighted.
+        position = end === last ? last : (first + end) / 2
+        resize()
+    }
+    function scroll() {
+        // Native scroll events only paint. Never feed them back into the reel.
+        if (!last || !extent || pointer !== undefined) return
+        // Resizing can clamp scrollLeft before ResizeObserver runs.
+        if (extent !== reel.scrollWidth - reel.clientWidth) return
+        if (Math.abs(reel.scrollLeft - position * extent / last) > .51)
+            paint(reel.scrollLeft * last / extent)
+    }
+    function release() {
+        if (pointer !== undefined && gauge.hasPointerCapture(pointer))
+            gauge.releasePointerCapture(pointer)
+        pointer = undefined
+    }
+    function scrub(e) {
+        if (pointer !== undefined && e.pointerId === pointer && bounds.width)
+            seek((e.clientX - bounds.left - grab) * last / bounds.width)
+    }
+    gauge.addEventListener('pointerdown', e => {
+        if (!last || !e.isPrimary || e.button !== 0) return
+        e.preventDefault()
+        gauge.focus({preventScroll:true})
+        pointer = e.pointerId
+        gauge.setPointerCapture(pointer)
+        const offset = e.clientX - bounds.left - position / last * bounds.width
+        const grip = gauge.querySelector('.gauge-thumb').offsetWidth / 2
+        grab = Math.abs(offset) <= grip ? offset : 0
+        scrub(e)
+    }, options)
+    gauge.addEventListener('pointermove', scrub, options)
+    for (const type of ['pointerup','pointercancel','lostpointercapture']) {
+        gauge.addEventListener(type, e => {
+            if (pointer === e.pointerId) release()
+        }, options)
+    }
+    gauge.addEventListener('keydown', e => {
+        const page = Math.round(position)
+        const target = {Home:0, End:last, ArrowLeft:page-1, ArrowDown:page-1,
+            ArrowRight:page+1, ArrowUp:page+1, PageUp:page+10, PageDown:page-10}[e.key]
+        if (!Number.isFinite(target)) return
+        e.preventDefault()
+        seek(target)
+    }, options)
+    signal.addEventListener('abort', release, {once:true})
+    return {open, resize, scroll, seek, release}
+}
+
 function ticketNavigator(dialog, pages, sources, kind, current, navigate, signal) {
     const reel = dialog.querySelector('.ticket-reel')
     const options = {signal}
+    const gauge = browsingGauge(dialog.querySelector('.brass-gauge'), reel, pages.length, signal)
     const cache = thumbnailCache(64)
     const slots = []
     let frame, busy, closing, animation, decoding, focusPage
@@ -128,16 +208,12 @@ function ticketNavigator(dialog, pages, sources, kind, current, navigate, signal
     function schedule() {
         if (!frame && visible()) frame = requestAnimationFrame(pump)
     }
-    function center(first, last) {
-        reel.scrollLeft = (first + last) / 2 * unit()
-        schedule()
-    }
     function sync() {
         if (!visible() || !current()) return
         for (const source of new Set(pages.slice(current().first, current().last+1).map(p => p.source)))
             populate(source)
         for (const button of reel.querySelectorAll('button')) mark(button)
-        center(current().first, current().last)
+        schedule()
     }
     function slide(out) {
         animation?.cancel()
@@ -159,10 +235,12 @@ function ticketNavigator(dialog, pages, sources, kind, current, navigate, signal
         suppress = false
         drag = null
         dialog.showModal()
+        gauge.open(current())
         sync()
         slide(false)
     }
     function stopWork() {
+        gauge.release()
         cancelAnimationFrame(frame)
         frame = 0
         focusPage = undefined
@@ -184,13 +262,14 @@ function ticketNavigator(dialog, pages, sources, kind, current, navigate, signal
     }
 
     dialog.addEventListener('cancel', e => { e.preventDefault(); dismiss() }, options)
-    dialog.querySelector('.dismiss').addEventListener('click', dismiss, options)
     dialog.addEventListener('click', e => {
         if (e.target === dialog && e.clientY < dialog.getBoundingClientRect().top) dismiss()
     }, options)
 
     let drag, suppress, lastScroll = -Infinity
     reel.addEventListener('scroll', () => {
+        if (!visible()) return
+        gauge.scroll()
         lastScroll = performance.now()
         schedule()
     }, options)
@@ -232,11 +311,17 @@ function ticketNavigator(dialog, pages, sources, kind, current, navigate, signal
         if (next === undefined) return
         e.preventDefault()
         focusPage = Math.max(0, Math.min(next, pages.length-1))
-        center(focusPage, focusPage)
+        gauge.seek(focusPage)
+        schedule()
     }, options)
 
-    const resize = new ResizeObserver(sync)
+    const resize = new ResizeObserver(() => {
+        if (!visible()) return
+        gauge.resize()
+        schedule()
+    })
     resize.observe(reel)
+    resize.observe(dialog)
     signal.addEventListener('abort', () => {
         stopWork()
         animation?.cancel()
@@ -247,4 +332,4 @@ function ticketNavigator(dialog, pages, sources, kind, current, navigate, signal
     return {open, sync}
 }
 
-if (typeof module !== 'undefined') module.exports = {ticketParts, thumbnailCache}
+if (typeof module !== 'undefined') module.exports = {ticketParts, thumbnailCache, browsingGauge}

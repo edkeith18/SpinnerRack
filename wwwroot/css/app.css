@@ -101,13 +101,13 @@ button:disabled { opacity:.35 }
     display:flex; align-items:center; gap:10px;
     padding:0 max(10px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))
 }
-#reader dialog header { min-height:48px; font-style:italic; font-size:clamp(14px,2dvh,19px) }
-#reader dialog header svg { width:3.9em; color:var(--brass); flex:none }
-#reader dialog header div { min-width:0; padding-left:10px; border-left:1px solid var(--brass) }
-#reader dialog header::after { content:""; height:1px; background:linear-gradient(90deg,#916727,var(--brass)); flex:1 }
-#book-name { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-#book-position { display:block; font-size:.88em; font-variant-numeric:tabular-nums }
-#reader dialog .dismiss { order:1; flex:none; width:44px; font:30px/1 Georgia,serif; color:var(--brass) }
+#reader dialog header {
+    flex-direction:column; gap:0; align-items:stretch; justify-content:center;
+    min-height:44px; font-style:italic; font-size:clamp(15px,2dvh,20px)
+}
+#book-name { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+#book-position { display:flex; align-items:center; gap:10px; font-size:.87em; font-variant-numeric:tabular-nums }
+#book-position::after { content:""; flex:1; height:1px; background:var(--brass); box-shadow:0 1px #72400e }
 .ticket-reel {
     display:flex; padding:10px 0 13px; overflow-x:auto; overscroll-behavior:contain;
     scrollbar-width:none; touch-action:pan-x; -webkit-user-select:none; user-select:none;
@@ -144,7 +144,57 @@ button:disabled { opacity:.35 }
     box-shadow:inset 0 0 0 2px #fff5ce,inset 0 0 0 5px #f59c19,0 0 5px 2px #ffa010,0 0 13px 3px #ff950daa
 }
 .ticket-reel button[aria-current] span { background:linear-gradient(#ffe993,#ffb52c); border-color:#a95807; box-shadow:0 0 7px #ffab19 }
-#reader dialog footer { justify-content:center; padding-block:2px 6px }
+/* The full 44px surface accepts input. Only the housing stretches. */
+.brass-gauge {
+    --rim:17px;
+    --metal:linear-gradient(#fff2bb,#e6aa41 12%,#ffe29b 28%,#b4721e 62%,#79430c 87%,#f3bd58);
+    margin:-5px max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));
+    height:44px; display:flex; align-items:center; touch-action:none; cursor:ew-resize;
+    user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent
+}
+.brass-gauge:focus-visible { outline:2px solid ivory; outline-offset:-1px; border-radius:24px }
+.gauge-case {
+    flex:1; height:clamp(12.5px,1.9dvh,17px); position:relative; pointer-events:none;
+    border-radius:24px; background:var(--metal);
+    box-shadow:0 2px 4px #000b,0 0 0 1px #522900,inset 0 0 0 1px #ffdf87,
+        inset 0 -2px 1px #784209
+}
+.gauge-case::before,.gauge-case::after {
+    content:""; position:absolute; top:50%; left:4px; width:6px; height:6px;
+    transform:translateY(-50%) rotate(18deg); border:1px solid #542902; border-radius:50%;
+    background:linear-gradient(transparent 38%,#371b00 40% 55%,#ffdf88 60%,transparent 70%),var(--metal);
+    box-shadow:0 1px 1px #371700,0 -1px 1px #fff4b8
+}
+.gauge-case::after { left:auto; right:4px; transform:translateY(-50%) rotate(-23deg) }
+.gauge-channel {
+    position:absolute; inset:32% var(--rim) 19%; border-radius:8px;
+    background:linear-gradient(#06090d,#131923);
+    box-shadow:inset 0 1px 2px #000,0 -1px #724416,0 1px #ffda88
+}
+.gauge-channel::before {
+    content:""; position:absolute; inset:calc(-65% + 1px) 4px 100%;
+    background:repeating-linear-gradient(90deg,#432403 0 1px,transparent 1px 20px),
+        repeating-linear-gradient(90deg,#72410c 0 1px,transparent 1px 5px) top / 100% 55% no-repeat
+}
+/* The index line stays on the channel coordinate regardless of frame width. */
+.gauge-thumb {
+    --rivet:radial-gradient(circle at 40% 35%,#fff2ad,#d89635 32%,#522904 52%,transparent 65%);
+    position:absolute; top:-1px; bottom:-1px; left:var(--rim); width:32px;
+    transform:translateX(calc(var(--travel,0px) - 50%));
+    background:linear-gradient(#f7da94,#f7da94) center/1px 100% no-repeat,
+        linear-gradient(115deg,#ffffff30,transparent 48%,#fff2c417),
+        linear-gradient(90deg,#61360e,#ffdc86,#895118) left/3px 100% no-repeat,
+        linear-gradient(90deg,#895118,#ffdc86,#61360e) right/3px 100% no-repeat;
+    box-shadow:inset 0 0 4px #271305,0 1px 3px #0009
+}
+.gauge-thumb::before,.gauge-thumb::after {
+    content:""; position:absolute; left:-2px; right:-2px; height:9px; bottom:100%;
+    border-radius:2px; background:var(--rivet) 3px center/6px 6px no-repeat,
+        var(--rivet) right 3px center/6px 6px no-repeat,var(--metal);
+    box-shadow:inset 0 1px #ffdf95,inset 0 -1px #6e400d,0 0 0 1px #512a09,0 2px 4px #000a
+}
+.gauge-thumb::after { top:100%; bottom:auto }
+#reader dialog footer { justify-content:center; padding-block:0 4px }
 #reader dialog footer button {
     position:relative; min-width:145px; min-height:44px; font-weight:bold;
     background:linear-gradient(#30291f,#161a21) center/100% 80% no-repeat;

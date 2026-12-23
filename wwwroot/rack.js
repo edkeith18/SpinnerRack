@@ -254,9 +254,9 @@ function readerGestures(view, dialog, options, navigate, open) {
 
     function activate(p) {
         if (dialog.open) return
-        const column = Math.floor(3 * p.x / view.clientWidth)
-        const row = Math.floor(3 * p.y / view.clientHeight)
-        if (column === 1 && row === 1) open()
+        const {left, width} = view.getBoundingClientRect()
+        const column = Math.floor(3 * (p.x - left) / width)
+        if (column === 1) open()
         else if (zoom === 1 && (column === 0 || column === 2))
             send(column === 0 ? 'ArrowLeft' : 'ArrowRight')
     }
