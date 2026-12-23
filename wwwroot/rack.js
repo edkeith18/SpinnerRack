@@ -50,6 +50,8 @@ function createStationClock(svg, total) {
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 
+const pageSizes = new Map()
+
 window.rack = {
     // Keep opaque depths in browser history, never filenames or download URLs.
     driveStart(component) {
@@ -88,7 +90,8 @@ window.rack = {
         if (!image.naturalWidth || !Number(getComputedStyle(cover.closest(".station")).opacity)) return
 
         const start = cover.getBoundingClientRect()
-        const target = image.getBoundingClientRect()
+        const target = image.closest('.reading-sheet')?.getBoundingClientRect()
+        if (!target) return
         if (start.height) {
             const scale = Math.min(target.width / image.naturalWidth, target.height / image.naturalHeight)
             const zoom = scale * image.naturalHeight / start.height
@@ -99,14 +102,29 @@ window.rack = {
         await welcome.animate([{ opacity: 1, offset: .55 }, { opacity: 0 }],
             { duration: 360, fill: 'forwards' }).finished.catch(() => {})
     },
-    image(bytes, isCover) {
+    async image(bytes, isCover) {
         const url = URL.createObjectURL(new Blob([bytes], {type: 'image/jpeg'}))
         if (isCover) {
             for (const img of document.querySelectorAll('.cover-reveal img')) img.src = url
         }
+        let size = jpegSize(bytes)
+        if (!size) {
+            const img = new Image()
+            img.src = url
+            await img.decode().catch(() => {})
+            size = {width:img.naturalWidth || 1, height:img.naturalHeight || 1}
+            img.removeAttribute('src')
+        }
+        pageSizes.set(url, size)
         return url
     },
-    release: urls => urls.forEach(url => URL.revokeObjectURL(url)),
+    release(urls) {
+        this.stop()
+        for (const url of urls) {
+            pageSizes.delete(url)
+            URL.revokeObjectURL(url)
+        }
+    },
     get(key) {
         try { return localStorage.getItem(key) } catch { return null }
     },
@@ -125,13 +143,15 @@ window.rack = {
         this.readerController?.abort()
         this.readerController = null
     },
-    start(reader) {
+    start(urls, key, debug) {
         this.stop()
         const dialog = document.querySelector('#reader dialog')
         const view = document.querySelector('#viewport')
         this.readerController = new AbortController()
         const options = {signal: this.readerController.signal}
-        const send = readerGestures(view, dialog, options, reader)
+        const sources = urls.map(url => ({url, ...pageSizes.get(url)}))
+        const gestures = readerGestures(view, dialog, options, key => book.navigate(key))
+        const book = mountReader(view, sources, key, debug, options.signal, gestures.reset)
         document.addEventListener('keydown', e => {
             if (document.querySelector(".opening") || dialog.open || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input')) return
             if (e.key === 'Tab') {
@@ -141,7 +161,7 @@ window.rack = {
             if (e.key === 'f') rack.full()
             if (['ArrowLeft','ArrowRight','Home','End','p','w'].includes(e.key)) {
                 if (e.cancelable) e.preventDefault()
-                send(e.key)
+                gestures.send(e.key)
             }
         }, options)
         dialog.addEventListener('click', e => {
@@ -153,10 +173,11 @@ window.rack = {
                 dialog.close()
             }
         }, options)
+        return book.ready
     }
 }
 
-function readerGestures(view, dialog, options, reader) {
+function readerGestures(view, dialog, options, navigate) {
     let zoom = 1, x = 0, y = 0
     let gesture, pending
     const clamp = (value, low, high) => Math.max(low, Math.min(value, high))
@@ -179,30 +200,28 @@ function readerGestures(view, dialog, options, reader) {
         zoom = 1
         x = y = 0
         view.classList.remove('zoomed')
-        view.querySelector('img')?.style.removeProperty('transform')
+        view.firstElementChild?.style.removeProperty('transform')
     }
 
     function send(key) {
         reset()
-        return reader.invokeMethodAsync('Key', key)
+        navigate(key)
     }
 
     dialog.addEventListener('close', cancel, options)
     options.signal.addEventListener('abort', reset, {once:true})
-    window.addEventListener('resize', reset, options)
     window.addEventListener('blur', cancel, options)
     view.addEventListener('touchcancel', cancel, options)
 
-    // Measure the contained artwork, excluding letterboxing. Cache layout
-    // for the gesture so movement only writes to the image transform.
+    // Cache the untransformed sheet origin once per gesture, including
+    // letterboxing and any scroll offset in fit-width mode.
     function measure() {
-        const image = view.querySelector('img')
-        if (!image?.naturalWidth) return null
-        const width = view.clientWidth, height = view.clientHeight
-        const boxHeight = image.clientHeight
-        const fit = Math.min(width / image.naturalWidth, boxHeight / image.naturalHeight)
-        return {image, width, height, boxHeight,
-            artWidth: image.naturalWidth * fit, artHeight: image.naturalHeight * fit}
+        const image = view.firstElementChild
+        if (!image) return null
+        const rect = image.getBoundingClientRect()
+        return {image, width:view.clientWidth, height:view.clientHeight,
+            artWidth:rect.width / zoom, artHeight:rect.height / zoom,
+            originX:rect.left - x, originY:rect.top - y + view.scrollTop}
     }
 
     function begin(touches) {
@@ -212,23 +231,22 @@ function readerGestures(view, dialog, options, reader) {
             time: performance.now(), zoom, x, y: y - view.scrollTop, layout: measure()}
     }
 
-    function bound(offset, box, art, viewport, scale) {
-        const margin = (box - art) * scale / 2
-        return art * scale <= viewport ? (viewport - box * scale) / 2
-            : clamp(offset, viewport - box * scale + margin, -margin)
+    function bound(offset, art, viewport, scale) {
+        const remaining = viewport - art * scale
+        return remaining >= 0 ? remaining / 2 : clamp(offset, remaining, 0)
     }
 
     function transform(base, focus, scale) {
         if (!base.layout) return
-        const {image, width, height, boxHeight, artWidth, artHeight} = base.layout
+        const {image, width, height, originX, originY, artWidth, artHeight} = base.layout
         const ratio = scale / base.zoom
-        const left = focus.x - (base.start.x - base.x) * ratio
-        const top = focus.y - (base.start.y - base.y) * ratio
+        const left = focus.x - (base.start.x - originX - base.x) * ratio
+        const top = focus.y - (base.start.y - originY - base.y) * ratio
         if (scale === 1) {
             if (zoom !== 1) {
                 view.classList.remove('zoomed')
                 image.style.removeProperty('transform')
-                view.scrollTop = clamp(-top, 0, Math.max(0, boxHeight - height))
+                view.scrollTop = clamp(-top, 0, Math.max(0, artHeight - height))
             }
             zoom = 1
             x = y = 0
@@ -239,8 +257,8 @@ function readerGestures(view, dialog, options, reader) {
             view.classList.add('zoomed')
         }
         zoom = scale
-        x = bound(left, width, artWidth, width, zoom)
-        y = bound(top, boxHeight, artHeight, height, zoom)
+        x = bound(left, artWidth, width, zoom) - originX
+        y = bound(top, artHeight, height, zoom) - originY
         image.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + zoom + ')'
     }
 
@@ -308,5 +326,5 @@ function readerGestures(view, dialog, options, reader) {
             }, 250)}
         }
     }, active)
-    return send
+    return {send, reset}
 }

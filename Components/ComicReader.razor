@@ -2,22 +2,13 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 <main id="reader">
-    <section id="viewport" class="@(wide ? "wide" : "")">
-        @if (failed)
-        {
-            <strong>Unable to display page @number</strong>
-        }
-        else
-        {
-            <img @key="number" src="@Pages[number-1].Url" alt="Page @number" draggable="false" @onerror="() => failed = true" />
-        }
-    </section>
+    <section id="viewport"></section>
     <dialog aria-labelledby="book-name" aria-describedby="book-position">
         <strong id="book-name" title="@Title">@Title</strong>
         <div class="book-actions">
             <button @onclick="Close">Close Book</button>
         </div>
-        <span id="book-position">Page @number of @Pages.Count</span>
+        <span id="book-position"></span>
     </dialog>
 </main>
 
@@ -26,53 +17,20 @@
     [Parameter] public string Title { get; set; } = "";
     [Parameter] public string StorageKey { get; set; } = "";
     [Parameter] public EventCallback Close { get; set; }
-    DotNetObjectReference<ComicReader>? reference;
-    int number = 1;
-    bool wide, failed;
+    [Parameter] public EventCallback Ready { get; set; }
 
-    protected override async Task OnInitializedAsync()
-    {
-        wide = await JS.InvokeAsync<string?>("rack.get", "SpinnerRack:width") == "true";
-        if (int.TryParse(await JS.InvokeAsync<string?>("rack.get", StorageKey), out var saved))
-            number = Math.Clamp(saved, 1, Pages.Count);
-    }
+#if DEBUG
+    const bool Diagnostics = true;
+#else
+    const bool Diagnostics = false;
+#endif
 
     protected override async Task OnAfterRenderAsync(bool first)
     {
-        if (first)
-            await JS.InvokeVoidAsync("rack.start", reference = DotNetObjectReference.Create(this));
+        if (!first) return;
+        await JS.InvokeVoidAsync("rack.start", Pages.Select(p => p.Url).ToArray(), StorageKey, Diagnostics);
+        await Ready.InvokeAsync();
     }
 
-    async Task SetWidth(bool value)
-    {
-        wide = value;
-        await JS.InvokeVoidAsync("rack.set", "SpinnerRack:width", wide);
-    }
-
-    async Task Go(int target)
-    {
-        number = Math.Clamp(target, 1, Pages.Count);
-        failed = false;
-        await JS.InvokeVoidAsync("rack.set", StorageKey, number);
-    }
-
-    [JSInvokable]
-    public async Task Key(string key)
-    {
-        switch (key)
-        {
-            case "ArrowRight": await Go(number + 1); break;
-            case "ArrowLeft": await Go(number - 1); break;
-            case "Home": await Go(1); break;
-            case "End": await Go(Pages.Count); break;
-            case "w": case "p": await SetWidth(key == "w"); break;
-        }
-        StateHasChanged();
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        await JS.InvokeVoidAsync("rack.stop");
-        reference?.Dispose();
-    }
+    public ValueTask DisposeAsync() => JS.InvokeVoidAsync("rack.stop");
 }

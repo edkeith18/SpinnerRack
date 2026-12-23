@@ -76,11 +76,12 @@ button:disabled { opacity:.35 }
 }
 
 #reader,#viewport { position:fixed; inset:0; background:#101113 }
-#viewport { overflow:auto; overscroll-behavior:contain; touch-action:none; -webkit-user-select:none; -webkit-touch-callout:none; text-align:center }
-#viewport img { display:block; width:100%; height:100%; object-fit:contain; transform-origin:0 0 }
+#viewport { display:flex; flex-direction:column; overflow:auto; overscroll-behavior:contain; touch-action:none; -webkit-user-select:none; -webkit-touch-callout:none; text-align:center }
+#viewport .reading-sheet { display:flex; flex:none; margin:auto; transform-origin:0 0 }
+.reading-sheet > div { overflow:hidden }
+.reading-sheet img { display:block; height:100%; max-width:none }
 #viewport.wide { touch-action:pan-y }
 #viewport.zoomed { overflow:clip; touch-action:none }
-#viewport.wide img { height:auto }
 
 #reader dialog {
     width:max-content; max-width:min(32rem, 90vw); max-height:90dvh; margin:auto;
