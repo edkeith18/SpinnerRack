@@ -4,11 +4,24 @@
 <main id="reader">
     <section id="viewport"></section>
     <dialog aria-labelledby="book-name" aria-describedby="book-position">
-        <strong id="book-name" title="@Title">@Title</strong>
-        <div class="book-actions">
-            <button @onclick="Close">Close Book</button>
-        </div>
-        <span id="book-position"></span>
+        <header>
+            <svg viewBox="0 0 100 60" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path d="M2 55h96M4 58h86M5 44h79l10 9H7zM7 43V30l21-5v18M4 31l24-6M11 34v6m5-7v7m5-8v7"/>
+                <path d="M30 43V21h16v22M27 21l3-3h16l4 3zM34 25h7v9h-7zM46 29l29-4v17H46zM50 35l18-2M53 28v-6q4-6 8 0v5M65 26v-6h4v6M74 25l-3-11h10l-2 12M70 14v-3h12v3z"/>
+                <path d="M77 9C65-2 60 12 54 6S41 5 39 8 30 5 24 12 16 11 12 15M74 9C60 4 62 14 51 9S39 15 31 12" stroke-width="2.4"/>
+                <g fill="#101824"><circle cx="77" cy="34" r="10"/><circle cx="77" cy="34" r="7"/>
+                    <circle cx="16" cy="49" r="4"/><circle cx="25" cy="49" r="4"/>
+                    <circle cx="40" cy="47" r="7"/><circle cx="56" cy="47" r="7"/><circle cx="72" cy="49" r="5"/></g>
+                <path d="M37 48l20-3 16 4M81 45l3 8m1-7 4 7"/><circle cx="78" cy="33" r="2" fill="currentColor"/>
+            </svg>
+            <div>
+                <strong id="book-name" title="@Title">@Title</strong>
+                <span id="book-position"></span>
+            </div>
+            <button class="dismiss" aria-label="Dismiss navigator">×</button>
+        </header>
+        <div class="ticket-reel" role="group" aria-label="Choose a page" tabindex="0" autofocus></div>
+        <footer><button @onclick="Close">Close Book</button></footer>
     </dialog>
 </main>
 

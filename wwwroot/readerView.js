@@ -4,7 +4,7 @@ function mountReader(view, sources, key, debug, signal, reset) {
     const bookmark = key + ':logical'
     let anchor = readingPosition({logical:rack.get(bookmark), legacy:rack.get(key)}, sources, pages.length)
     const label = document.getElementById('book-position')
-    const groupFor = pagination(pages, async source => {
+    async function classify(source) {
         if (signal.aborted) return
         const result = await detectSource(source, signal)
         if (signal.aborted) return
@@ -12,7 +12,13 @@ function mountReader(view, sources, key, debug, signal, reset) {
             source:source.index + 1, width:source.width, height:source.height, ...result
         })
         return result.kind
-    })
+    }
+    // The reel and page turns can request the same classification concurrently.
+    function kind(source) {
+        if (source.kind) return source.kind
+        return source.analysis ??= classify(source).then(result => source.kind = result)
+    }
+    const groupFor = pagination(pages, kind)
     let current, sheet, aspect, horizontal
     let wide = rack.get('SpinnerRack:width') === 'true'
 
@@ -47,6 +53,7 @@ function mountReader(view, sources, key, debug, signal, reset) {
         view.replaceChildren(sheet)
         current = group
         label.textContent = pageLabel(group, pages.length)
+        tickets.sync()
     }
 
     // Serialize inputs so rapid turns cannot race a pending classification.
@@ -54,6 +61,7 @@ function mountReader(view, sources, key, debug, signal, reset) {
     async function update(key) {
         if (signal.aborted) return
         if (key === 'w' || key === 'p') {
+            view.scrollTop = 0
             wide = key === 'w'
             view.classList.toggle('wide', wide)
             rack.set('SpinnerRack:width', wide)
@@ -68,7 +76,7 @@ function mountReader(view, sources, key, debug, signal, reset) {
             if (signal.aborted) return
             if (!group || mode !== horizontal) continue
             if (moved) {
-                anchor = group.first
+                anchor = readingAnchor(key, target, group)
                 rack.set(bookmark, anchor + 1)
             }
             if (group.first !== current?.first || group.last !== current?.last) display(group)
@@ -81,6 +89,8 @@ function mountReader(view, sources, key, debug, signal, reset) {
     function handleError(error) {
         if (!signal.aborted) throw error
     }
+    const tickets = ticketNavigator(view.parentElement.querySelector('dialog'), pages, sources, kind,
+        () => current, navigate, signal)
     let queue = update().catch(handleError)
     function navigate(key) {
         queue = queue.then(() => update(key)).catch(handleError)
@@ -96,5 +106,5 @@ function mountReader(view, sources, key, debug, signal, reset) {
     })
     observer.observe(view)
     signal.addEventListener('abort', () => observer.disconnect(), {once:true})
-    return {navigate, ready:queue}
+    return {navigate, ready:queue, open:tickets.open}
 }
