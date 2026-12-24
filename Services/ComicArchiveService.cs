@@ -2,7 +2,7 @@ using Microsoft.JSInterop;
 using SharpCompress.Archives;
 using SharpCompress.Common;
 using System.Diagnostics;
-using System.Text.RegularExpressions;
+using static SpinnerRack.Services.ArchiveRules;
 
 namespace SpinnerRack.Services;
 
@@ -10,9 +10,7 @@ public record PageImage(string Name, string Url);
 
 public class ComicArchiveService(IJSRuntime js)
 {
-    const int MiB = 1024 * 1024;
-    public const int MaxArchiveBytes = 128 * MiB;
-    const int MaxPage = 32 * MiB;
+    public const int MaxArchiveBytes = ArchiveRules.MaxArchiveBytes;
 
     public async Task<List<PageImage>> Open(Stream input, long sizeInBytes, Action<int, int> progress)
     {
@@ -21,8 +19,7 @@ public class ComicArchiveService(IJSRuntime js)
         using var archive = new MemoryStream((int)sizeInBytes);
         await input.CopyToAsync(archive);
         var bytes = archive.GetBuffer();
-        if (archive.Length < 4 || !(bytes.AsSpan().StartsWith("PK"u8) ||
-            bytes.AsSpan().StartsWith("Rar!"u8)))
+        if (Signature(bytes.AsSpan(0, (int)archive.Length)) is null)
             throw new InvalidDataException("Choose a ZIP or RAR comic.");
 
         archive.Position = 0;
@@ -34,9 +31,9 @@ public class ComicArchiveService(IJSRuntime js)
         long declared = 0;
         foreach (var entry in book.Entries)
         {
-            if (++entries > 4096 || entry.Size > MaxPage || entry.IsEncrypted)
+            if (++entries > MaxEntries || entry.Size > MaxEntryBytes || entry.IsEncrypted)
                 throw new InvalidDataException("Too many entries, an oversized file or an encrypted archive.");
-            if ((declared += Math.Max(0, entry.Size)) > 256 * MiB)
+            if ((declared += Math.Max(0, entry.Size)) > MaxExtractedBytes)
                 throw new InvalidDataException("Comic exceeds the extraction limits.");
             if (IsPage(entry)) entriesToRead.Add(entry);
             if (entries % 64 == 0 && slice.ElapsedMilliseconds >= 8)
@@ -66,7 +63,7 @@ public class ComicArchiveService(IJSRuntime js)
             {
                 size += count;
                 total += count;
-                if (size > MaxPage || total > 256 * MiB)
+                if (size > MaxEntryBytes || total > MaxExtractedBytes)
                     throw new InvalidDataException("Comic exceeds the extraction limits.");
                 if (index.HasValue) page.Write(buffer, 0, count);
                 if (slice.ElapsedMilliseconds >= 8)
@@ -112,22 +109,6 @@ public class ComicArchiveService(IJSRuntime js)
             throw;
         }
     }
-
-    static bool IsPage(IEntry entry)
-    {
-        if (entry.IsDirectory || entry.Key is null) return false;
-        var name = entry.Key.Replace('\\', '/');
-        return (name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
-                || name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase))
-            && !name.StartsWith("__MACOSX/", StringComparison.Ordinal)
-            && !Path.GetFileName(name).StartsWith("._", StringComparison.Ordinal);
-    }
-
-    static string NaturalKey(string path) => Regex.Replace(path, "[0-9]+", match =>
-    {
-        var digits = match.Value.TrimStart('0');
-        return digits.Length.ToString("D10") + digits;
-    });
 
     public ValueTask Release(List<PageImage> pages) =>
         js.InvokeVoidAsync("rack.release", (object)pages.Select(p => p.Url).ToArray());
