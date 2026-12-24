@@ -19,3 +19,13 @@ node_modules/
 
 # macOS Finder metadata
 .DS_Store
+
+# Local collection analysis
+/CollectionAnalyzer/**/reports/
+/CollectionAnalyzer/**/.browsers/
+/CollectionAnalyzer/**/*.local.*
+/CollectionAnalyzer/**/*.log
+/CollectionAnalyzer/**/auth-cache*/
+Archives.csv
+Files.csv
+**/.collection-analyzer/
