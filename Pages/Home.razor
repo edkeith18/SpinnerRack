@@ -18,13 +18,15 @@
 }
 @if (busy || (!browsing && pages.Count == 0))
 {
-    <WelcomeScreen FriendsEntry="FriendsEntry" Open="Open" Browse="Browse" Downloading="downloading" Busy="busy" Message="@message" Filename="@title" Processed="processed" Total="total" />
+    <WelcomeScreen FriendsEntry="FriendsEntry" Open="Open" Browse="Browse" Downloading="downloading"
+                   Fetching="fetching" Busy="busy" Message="@message" Filename="@title" Processed="processed" Total="total" />
 }
 
 @code {
     List<PageImage> pages = [];
     string title = "", key = "", message = "";
-    bool busy, browsing, downloading;
+    bool busy, browsing, downloading, fetching;
+    Task clockFinish = Task.CompletedTask;
     int processed, total;
     OneDriveBrowser? browser;
 
@@ -38,7 +40,11 @@
     async Task RevealReader()
     {
         if (!busy || pages.Count == 0) return;
-        try { await JS.InvokeVoidAsync("rack.revealReader"); }
+        try
+        {
+            await clockFinish;
+            await JS.InvokeVoidAsync("rack.revealReader");
+        }
         finally
         {
             busy = false;
@@ -53,6 +59,9 @@
         return OpenBook(file.Name, file.Size,
             $"SpinnerRack:{file.Name}:{file.Size}:{file.LastModified.ToUnixTimeMilliseconds()}",
             async () => {
+                // Let the loading surface render before the OS may hydrate a local file.
+                StateHasChanged();
+                await JS.InvokeVoidAsync("rack.yield");
                 await using var input = file.OpenReadStream(ComicArchiveService.MaxArchiveBytes);
                 return await Archive.Open(input, file.Size, Progress);
             });
@@ -70,9 +79,19 @@
 
     void Progress(int done, int count)
     {
+        // Start settling at the first page count without blocking extraction.
+        if (fetching && total == 0) clockFinish = FinishClock();
         processed = done;
         total = count;
         StateHasChanged();
+    }
+
+    async Task FinishClock()
+    {
+        try { await JS.InvokeVoidAsync("rack.finishClock"); }
+        catch (JSException) { /* Animation failure must not prevent reading. */ }
+        fetching = false;
+        if (busy) StateHasChanged();
     }
 
     async Task OpenBook(string name, long size, string storageKey, Func<Task<List<PageImage>>> load)
@@ -80,6 +99,7 @@
         if (busy) return;
         busy = true;
         downloading = browsing;
+        fetching = !browsing;
         title = name;
         key = storageKey;
         message = "";
@@ -96,7 +116,18 @@
             message = OneDriveService.FriendlyError(ex);
         }
         catch { message = "Couldn’t open this comic. Check for damage, encryption or missing volumes."; }
-        finally { if (pages.Count == 0) busy = false; }
+        finally
+        {
+            if (pages.Count == 0)
+            {
+                busy = fetching = false;
+                if (!clockFinish.IsCompleted)
+                {
+                    await JS.InvokeVoidAsync("rack.cancelClockFinish");
+                    await clockFinish;
+                }
+            }
+        }
     }
 
     Task CloseReader() => browsing ? browser!.Back() : Close();
