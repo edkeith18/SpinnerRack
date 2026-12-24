@@ -1,23 +1,29 @@
-<section class="station @(Downloading ? "downloading" : "preparing")" aria-label="Opening comic">
+<section class="station @(Downloading ? "downloading" : Fetching ? "fetching" : "preparing")" aria-label="Opening comic">
     <div class="station-brand">
         <div class="imprint">IVYTRONICS</div>
         <div>SpinnerRack</div>
     </div>
     <div class="timepiece" role="progressbar" aria-label="Download" aria-hidden="@(!Downloading)">
-        <svg viewBox="0 0 320 320" aria-hidden="true">
-            <ClockFace />
-            <circle class="station-arc" cx="160" cy="160" r="154" pathLength="1"
-                    fill="none" stroke="#ffb342" stroke-width="4" stroke-dasharray="1"
-                    transform="rotate(-90 160 160)" />
-            <path class="station-hand hour"
-                  fill="#111c2b" d="M160 85l7 21-3 54 2 10h-12l2-10-3-54z" />
-            <g class="station-hand progress">
-                <path fill="#bb3022" d="M158 42h4v140h-4z" />
-                <circle cx="160" cy="182" r="6" fill="#bb3022" />
-            </g>
-            <circle cx="160" cy="160" r="10" fill="#101c2c" />
-            <circle cx="160" cy="160" r="4" fill="#f2b355" />
-        </svg>
+        <div class="clock-body @(localCase ? "turning" : "")">
+            <svg viewBox="0 0 320 320" aria-hidden="true">
+                <ClockFace />
+                <circle class="station-arc" cx="160" cy="160" r="154" pathLength="1"
+                        fill="none" stroke="#ffb342" stroke-width="4" stroke-dasharray="1"
+                        transform="rotate(-90 160 160)" />
+                <path class="station-hand hour"
+                      fill="#111c2b" d="M160 85l7 21-3 54 2 10h-12l2-10-3-54z" />
+                <g class="station-hand progress">
+                    <path fill="#bb3022" d="M158 42h4v140h-4z" />
+                    <circle cx="160" cy="182" r="6" fill="#bb3022" />
+                </g>
+                <circle cx="160" cy="160" r="10" fill="#101c2c" />
+                <circle cx="160" cy="160" r="4" fill="#f2b355" />
+            </svg>
+            @if (localCase)
+            {
+                <ClockCase />
+            }
+        </div>
     </div>
     @if (!Downloading)
     {
@@ -33,6 +39,10 @@
             <strong>Downloading comic</strong>
             <div class="bytes"></div>
         }
+        else if (Fetching)
+        {
+            <strong>Fetching book</strong>
+        }
         else
         {
             <strong>Preparing pages</strong>
@@ -43,9 +53,14 @@
 </section>
 
 @code {
+    // Keep the front-facing case mounted through the fade to the cover.
+    bool localCase;
+    protected override void OnInitialized() => localCase = Fetching;
+
     string HiddenPercent => (Total == 0 ? 100 : 100.0 * (Total - Processed) / Total)
         .ToString(System.Globalization.CultureInfo.InvariantCulture);
 
+    [Parameter] public bool Fetching { get; set; }
     [Parameter] public bool Downloading { get; set; }
     [Parameter] public string Filename { get; set; } = "";
     [Parameter] public int Processed { get; set; }

@@ -242,6 +242,48 @@ button:disabled { opacity:.35 }
     border-radius:50%; box-shadow:0 0 calc(.28 * var(--dial)) #efa64a38, 0 6px 18px #0009
 }
 .timepiece svg { display:block; width:100%; text-shadow:none }
+/* The rotor alone turns. Its faces sit 4% of the diameter either side of center. */
+.fetching .timepiece,.preparing .timepiece { perspective:calc(4 * var(--dial)); box-shadow:none }
+.clock-body.turning {
+    --depth:calc(.04 * var(--dial));
+    transform-style:preserve-3d;
+    animation:clock-turn 12s linear 80ms infinite
+}
+/* Positive Y rotation carries the front toward the right, counterclockwise from above. */
+@keyframes clock-turn { to { transform:rotateY(1turn) } }
+.fetching .cover-reveal { visibility:hidden }
+.fetching .cover-reveal img:last-child,.fetching .cover-reveal::after { transition:none }
+.turning > svg,.clock-back,.clock-edge {
+    -webkit-backface-visibility:hidden; backface-visibility:hidden
+}
+.turning > svg { transform:translateZ(var(--depth)) }
+.clock-back {
+    position:absolute; inset:0; border-radius:50%;
+    transform:rotateY(180deg) translateZ(var(--depth));
+    background:
+        repeating-radial-gradient(circle,#37150038 0,transparent .7px,#ffe49e38 1px,transparent 1.6px),
+        repeating-radial-gradient(circle,transparent 0 2px,#54240026 2.6px,transparent 3.7px),
+        radial-gradient(circle,transparent 48%,#3818005c 71%),
+        conic-gradient(#edb056,#87501f 12%,#ba7a34 22%,#865025 35%,#e7aa52 50%,
+            #8f5524 63%,#bd7e39 76%,#75411a 88%,#edb056)
+}
+/* 64 tangent strips, slightly overlapping to avoid subpixel cracks. */
+.clock-edge {
+    --angle:calc(var(--facet) * 5.625deg);
+    position:absolute; width:5.1%; height:8%; left:47.45%; top:46%;
+    transform:rotateZ(var(--angle)) translateY(calc(-.496 * var(--dial))) rotateX(90deg);
+    background:
+        linear-gradient(transparent 22%,#030913 24%,#21232a 37%,#080e18 70%,#050607 76%,transparent 78%),
+        linear-gradient(#70330b,#ffdf8b 6%,#bc752d 16%,#ffe39c 21%,#753712 24% 76%,
+            #ffde8a 80%,#af651d 88%,#ffdb83 95%,#6e3312)
+}
+.clock-edge::after {
+    content:""; position:absolute; inset:0;
+    background:rgb(32 10 0 / calc(.27 - .25 * cos(var(--angle))));
+}
+.clock-edge:nth-of-type(13),.clock-edge:nth-of-type(53) {
+    box-shadow:inset 0 0 0 var(--dial) #ffe5b14d
+}
 .station-hand { transform-origin:160px 160px }
 .station-hand.hour { transform:rotate(calc(-60deg + 30deg * var(--progress, 0))) }
 .station-hand.progress { transform:rotate(calc(360deg * var(--progress, 0))) }
@@ -254,6 +296,9 @@ button:disabled { opacity:.35 }
 }
 @media (prefers-reduced-motion:reduce) {
     .station { animation:none }
+    .clock-body.turning { animation:none; transform-style:flat }
+    .turning > svg { transform:none }
+    .clock-edge,.clock-back { display:none }
     .welcome.opening > :is(.brand,.drop,.drop-zone,footer) { transition:none }
 }
 

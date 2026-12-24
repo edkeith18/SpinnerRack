@@ -81,6 +81,36 @@ window.rack = {
         svg.updateClock ??= createStationClock(svg, total)
         svg.updateClock(processed)
     },
+    cancelClockFinish() { this.clockFinish?.cancel() },
+    async finishClock() {
+        const rotor = document.querySelector('.fetching .turning')
+        if (!rotor) return
+        const turn = rotor.getAnimations().find(a => a.animationName === 'clock-turn')
+        const progress = turn?.effect.getComputedTiming().progress
+        rotor.style.animation = 'none'
+        if (reducedMotion.matches || !progress || progress >= 1 ||
+            !Number(getComputedStyle(rotor.closest('.station')).opacity)) return
+
+        // Matching rotateY functions interpolate the angle directly, even
+        // when the shortest path to the front would run backwards.
+        const finish = rotor.animate([
+            {transform:'rotateY(' + progress + 'turn)'},
+            {transform:'rotateY(1turn)'}
+        ], {
+            duration:1500 * (1 - progress),
+            // Initial slope 1/8 preserves the 12-second cruise speed.
+            easing:'cubic-bezier(.32,.04,.58,1)'
+        })
+        const cancel = () => finish.cancel()
+        this.clockFinish = finish
+        reducedMotion.addEventListener('change', cancel)
+        try { await finish.finished }
+        catch (error) { if (error.name !== 'AbortError') throw error }
+        finally {
+            reducedMotion.removeEventListener('change', cancel)
+            this.clockFinish = null
+        }
+    },
     async revealReader() {
         const welcome = document.querySelector(".welcome")
         const cover = welcome?.querySelector(".cover-reveal")
