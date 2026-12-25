@@ -1,6 +1,7 @@
 @page "/"
 @page "/friends"
 @inject NavigationManager Navigation
+@inject Microsoft.AspNetCore.Components.WebAssembly.Hosting.IWebAssemblyHostEnvironment HostEnvironment
 @using SpinnerRack.Services
 @using SpinnerRack.Components
 @inject ComicArchiveService Archive
@@ -30,8 +31,16 @@
     int processed, total;
     OneDriveBrowser? browser;
 
-    bool FriendsEntry => Navigation.ToAbsoluteUri(Navigation.Uri).Host == "edscomics.ivytronics.dev"
-        || Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/') == "friends";
+    bool FriendsEntry
+    {
+        get
+        {
+            var uri = Navigation.ToAbsoluteUri(Navigation.Uri);
+            return uri.Host == "edscomics.ivytronics.dev"
+                || (uri.Host == "localhost" && HostEnvironment.Environment == "Development"
+                    && uri.AbsolutePath is "/friends" or "/friends/");
+        }
+    }
 
     CollectionSource source;
     void Browse(CollectionSource selected) { source = selected; message = ""; browsing = true; }
