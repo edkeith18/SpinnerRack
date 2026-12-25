@@ -1,7 +1,7 @@
 @using SpinnerRack.Services
 @inject OneDriveService OneDrive
 
-<main class="welcome @(Busy ? "opening" : "")">
+<main class="welcome @(FriendsEntry ? "friends" : "") @(Busy ? "opening" : "")">
     <div class="brand">
         <div class="imprint">IVYTRONICS</div>
         <h1>SpinnerRack</h1>
