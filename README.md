@@ -2,7 +2,7 @@
 
 A standalone .NET 10 Blazor WebAssembly reader for JPEG comics in ZIP (.cbz) and RAR (.cbr) archives. SharpCompress runs in the browser. Local reading requires no account. Optional Microsoft sign-in enables read-only OneDrive access.
 
-The [public entry](https://edkeith18.github.io/SpinnerRack/) supports local files and personal OneDrive. The [friends entry](https://edkeith18.github.io/SpinnerRack/friends/) also offers **Browse Ed's Collection**. Only this third source requires SpinnerRack.API. Friend authorization is separate from personal OneDrive sign-in.
+The [public entry](https://spinnerrack.ivytronics.dev/) supports local files and personal OneDrive. The [friends entry](https://edscomics.ivytronics.dev/) also offers **Browse Ed's Collection**. Only this third source requires SpinnerRack.API. Friend authorization is separate from personal OneDrive sign-in.
 
 ## Run locally
 
@@ -14,7 +14,7 @@ dotnet restore
 dotnet run
 ```
 
-For friend access, append `/friends/` to the site root. In Development, `wwwroot/appsettings.Development.json` points Friends.ApiBase to the local Functions host on port 7101. Keep all settings under wwwroot public.
+Send friends to https://edscomics.ivytronics.dev/. For local testing, append `/friends/` to the site root. In Development, `wwwroot/appsettings.Development.json` points Friends.ApiBase to the local Functions host on port 7101. Keep all settings under wwwroot public.
 
 Open the localhost URL printed by the development server. Choose **Open comic** or drop a file on that button. Select one file at a time.
 
@@ -30,7 +30,7 @@ Choose **Browse your OneDrive** and sign in if prompted. The browser starts at t
 
 Configure OneDrive in wwwroot/appsettings.json. RootFolder is a path relative to the signed-in drive, such as Comic books or Library/Comics. The app uses delegated Files.Read and downloads selected archives into browser memory. No comics or reading preferences are written to OneDrive. The root limits navigation in the app. The underlying Microsoft permission applies to the signed-in drive.
 
-Register the full redirect.html URL for each site as a single-page application redirect in Microsoft Entra, including the project subpath on GitHub Pages. Keep client secrets out of this client-side application.
+Register the full redirect.html URL for each site as a single-page application redirect in Microsoft Entra. Keep client secrets out of this client-side application.
 
 Edit Scripts/oneDrive.js and Scripts/redirect.js, then run npm run build to regenerate the tracked bundles. The .NET build runs this step automatically. GitHub Actions installs dependencies from package-lock.json before publishing.
 
@@ -40,10 +40,10 @@ The reader sorts JPEG paths in natural numeric order. Seekable archives load the
 
 Use single-volume, unencrypted archives. Limits are 128 MiB per archive, 32 MiB per entry, 256 MiB of extracted data and 4,096 entries. These limits cannot guarantee sufficient memory on every device. Use trusted files. Local sample archives belong outside wwwroot and are ignored by Git.
 
-## GitHub Pages
+## Cloudflare Workers
 
-[Open SpinnerRack](https://edkeith18.github.io/SpinnerRack/)
+[Open SpinnerRack](https://spinnerrack.ivytronics.dev/)
 
-Each push to main runs the Deploy SpinnerRack workflow. It publishes the .NET 10 Release build and deploys only the generated wwwroot directory through GitHub Pages. The Pages source is GitHub Actions. You can also rerun the workflow manually in Actions.
+Each push to main runs the Deploy SpinnerRack workflow. It publishes the .NET 10 Release build and deploys only the generated wwwroot directory to the `spinnerrack` Cloudflare Worker. Both custom domains serve the same build. You can also rerun the workflow manually in Actions.
 
 For local checks run `dotnet publish -c Release` and serve `bin/Release/net10.0/publish/wwwroot` with a static HTTP server supporting WebAssembly. The relative base URL supports both / and /SpinnerRack/.
