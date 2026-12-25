@@ -29,6 +29,7 @@ button:disabled { opacity:.35 }
     font:700 calc(1.85 * var(--unit))/1.2 Lato,sans-serif; color:#ffedcb;
     text-shadow:0 2px 8px #020914
 }
+.welcome.friends { background-image:var(--shade),url('../eds-comics.jpg') }
 .imprint { font-size:max(11px, calc(1.6 * var(--unit))); letter-spacing:.625em }
 .brand { width:100% }
 .brand h1 {
@@ -64,6 +65,12 @@ button:disabled { opacity:.35 }
         --unit:min(1.72vw, 1.25dvh);
         --shade:linear-gradient(#041126ef, #041126bd 23%, transparent 37% 62%, #030c1bd9 86%, #030b18ed);
         background-position:96% center; padding:5dvh 6vw max(3dvh, env(safe-area-inset-bottom))
+    }
+    /* Place the rack sign below the heading on portrait screens. */
+    .welcome.friends {
+        --shade:linear-gradient(#041126 26%, transparent 36% 62%, #030c1bd9 86%, #030b18ed);
+        background-size:cover, auto 74%;
+        background-position:center, 96% bottom
     }
     .brand h1 { text-shadow:0 .02em .09em #040d20 }
     .drop { margin:auto auto 0; font-size:max(15px, calc(2 * var(--unit))) }

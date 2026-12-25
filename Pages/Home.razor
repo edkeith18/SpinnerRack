@@ -30,8 +30,8 @@
     int processed, total;
     OneDriveBrowser? browser;
 
-    bool FriendsEntry => Navigation.ToBaseRelativePath(Navigation.Uri)
-        .Split('?', '#')[0].Trim('/') == "friends";
+    bool FriendsEntry => Navigation.ToAbsoluteUri(Navigation.Uri).Host == "edscomics.ivytronics.dev"
+        || Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/') == "friends";
 
     CollectionSource source;
     void Browse(CollectionSource selected) { source = selected; message = ""; browsing = true; }
