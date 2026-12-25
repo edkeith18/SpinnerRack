@@ -14,7 +14,7 @@ dotnet restore
 dotnet run
 ```
 
-Send friends to https://edscomics.ivytronics.dev/. For local testing, append `/friends/` to the site root. In Development, `wwwroot/appsettings.Development.json` points Friends.ApiBase to the local Functions host on port 7101. Keep all settings under wwwroot public.
+On localhost in Development, open `/` for Personal or `/friends` (with or without a trailing slash) for Friends. In Development, `wwwroot/appsettings.Development.json` points Friends.ApiBase to the local Functions host on port 7101. Keep all settings under wwwroot public.
 
 Open the localhost URL printed by the development server. Choose **Open comic** or drop a file on that button. Select one file at a time.
 
@@ -44,6 +44,6 @@ Use single-volume, unencrypted archives. Limits are 128 MiB per archive, 32 MiB 
 
 [Open SpinnerRack](https://spinnerrack.ivytronics.dev/)
 
-Each push to main runs the Deploy SpinnerRack workflow. It publishes the .NET 10 Release build and deploys only the generated wwwroot directory to the `spinnerrack` Cloudflare Worker. Both custom domains serve the same build. You can also rerun the workflow manually in Actions.
+Each push to main runs the Deploy SpinnerRack workflow. It publishes the .NET 10 Release build and deploys only the generated wwwroot directory to the `spinnerrack` Cloudflare Worker. Both custom domains serve the same build. Only `edscomics.ivytronics.dev` enables Friends in production. Both `spinnerrack.ivytronics.dev` and `spinnerrack.edkeith.workers.dev` stay Personal regardless of path. You can also rerun the workflow manually in Actions.
 
-For local checks run `dotnet publish -c Release` and serve `bin/Release/net10.0/publish/wwwroot` with a static HTTP server supporting WebAssembly. The relative base URL supports both / and /SpinnerRack/.
+For local checks run `dotnet publish -c Release` and serve `bin/Release/net10.0/publish/wwwroot` with a static HTTP server supporting WebAssembly. Serve the files at the site root.
